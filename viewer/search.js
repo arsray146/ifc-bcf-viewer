@@ -44,6 +44,17 @@ function normText(s) {
   return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
+/* v2.13.1 — GlobalId IFC: 22 caratteri dell'alfabeto 0-9 A-Z a-z _ $, il primo fra 0 e 3
+   (128 bit = 2 + 21 × 6). Maiuscole e minuscole sono bit diversi: «…BwdRh» e «…BwdRH» sono due
+   elementi, e normText li rendeva uguali (caso reale: due montanti Revit con GUID diversi solo
+   per l'ultima lettera, la ricerca li trovava entrambi). Un valore cercato con questa forma si
+   confronta così com'è, senza minuscole né accenti tolti. */
+const IFC_GUID_RE = /^[0-3][0-9A-Za-z_$]{21}$/;
+function isIfcGuid(s) {
+  return s !== null && s !== undefined && IFC_GUID_RE.test(String(s).trim());
+}
+const _raw = (s) => (s === null || s === undefined ? "" : String(s).trim());
+
 /* "0.3" | "0,3" | "1e3" | 12 -> numero finito, altrimenti NaN
    (stesse regole di qto.js: virgola decimale solo se unica e senza punto) */
 function toNumber(v) {
@@ -72,6 +83,7 @@ function toBool(v) {
 }
 
 function _eq(raw, val) {
+  if (isIfcGuid(val)) return _raw(raw) === _raw(val);   // GUID: maiuscole comprese (v2.13.1)
   const a = toNumber(raw), b = toNumber(val);
   if (Number.isFinite(a) && Number.isFinite(b)) return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
   const x = toBool(raw), y = toBool(val);
@@ -85,9 +97,9 @@ function compareValue(raw, op, val) {
     case "eq": return _eq(raw, val);
     case "neq": return !_eq(raw, val);
     case "in": return Array.isArray(val) && val.some(x => _eq(raw, x));
-    case "contains": return normText(raw).includes(normText(val));
-    case "ncontains": return !normText(raw).includes(normText(val));
-    case "starts": return normText(raw).startsWith(normText(val));
+    case "contains": return isIfcGuid(val) ? _raw(raw).includes(_raw(val)) : normText(raw).includes(normText(val));
+    case "ncontains": return isIfcGuid(val) ? !_raw(raw).includes(_raw(val)) : !normText(raw).includes(normText(val));
+    case "starts": return isIfcGuid(val) ? _raw(raw).startsWith(_raw(val)) : normText(raw).startsWith(normText(val));
     case "gt": case "gte": case "lt": case "lte": {
       const a = toNumber(raw), b = toNumber(val);
       if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
@@ -141,22 +153,41 @@ function tokens(text) {
 
 /* predicato compilato una volta per ricerca. hasFilter=false: la query è vuota
    e il chiamante può non scorrere nulla */
+/* parole del testo libero come scritte: [{t, guid}] — un GlobalId resta com'è e si confronta
+   rispettando le maiuscole, il resto passa da normText (v2.13.1) */
+function _terms(text) {
+  const out = [];
+  const re = /"([^"]*)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(text || ""))) {
+    const s = m[1] !== undefined ? m[1] : m[2];
+    if (isIfcGuid(s)) out.push({ t: _raw(s), guid: true });
+    else { const t = normText(s); if (t) out.push({ t, guid: false }); }
+  }
+  return out;
+}
+
 function compileQuery(q) {
   const toks = tokens(q && q.text);
+  const terms = _terms(q && q.text);
+  const anyNorm = terms.some(x => !x.guid);
   const rules = ((q && q.rules) || []).filter(ruleComplete);
   const any = q && q.combine === "or";
   const inParams = !!(q && q.inParams);
+  /* campi del record: grezzi per i GUID, normalizzati (solo se servono) per il resto */
+  const hayOf = (arr) => { const raw = (arr || []).map(_raw); return { raw, norm: anyNorm ? raw.map(normText) : raw }; };
+  const found = (hay, x) => (x.guid ? hay.raw : hay.norm).some(h => h.includes(x.t));
   return {
     tokens: toks,
     rules,
-    hasFilter: toks.length > 0 || rules.length > 0,
+    hasFilter: terms.length > 0 || rules.length > 0,
     test(rec, acc) {
-      if (toks.length) {
-        let hay = (acc.text(rec) || []).map(normText);
-        let pend = toks.filter(t => !hay.some(h => h.includes(t)));
+      if (terms.length) {
+        let hay = hayOf(acc.text(rec));
+        let pend = terms.filter(x => !found(hay, x));
         if (pend.length && inParams) {
-          hay = (acc.params(rec) || []).map(normText);
-          pend = pend.filter(t => !hay.some(h => h.includes(t)));
+          hay = hayOf(acc.params(rec));
+          pend = pend.filter(x => !found(hay, x));
         }
         if (pend.length) return false;
       }
@@ -190,5 +221,5 @@ function toCsv(header, rows, sep) {
   return [header, ...rows].map(r => r.map(cell).join(s)).join("\r\n") + "\r\n";
 }
 
-export { OPS, NO_VALUE_OPS, NUM_OPS, normText, toNumber, toBool, compareValue, matchValues,
+export { OPS, NO_VALUE_OPS, NUM_OPS, normText, isIfcGuid, toNumber, toBool, compareValue, matchValues,
   ruleComplete, tokens, compileQuery, distinctValues, toCsv };

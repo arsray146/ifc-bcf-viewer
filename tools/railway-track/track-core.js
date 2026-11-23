@@ -48,7 +48,7 @@
    sovrappongono e il volume del ballast è quello vero.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.5.2";
+import * as K from "./track-catalog.js?v=0.6.4";
 
 export const GAUGE_HALF = C.GAUGE_HALF;                 // 0,7175
 export const GAUGE_DEPTH = 0.014;                        // lo scartamento si misura 14 mm sotto il piano di rotolamento
@@ -150,13 +150,16 @@ export function sleeperBottom(cfg) {
   const rs = railShape(cfg.rail), sg = sleeperGeom(cfg.sleeper);
   return rs.foot[1] - K.PAD / 1000 - sg.seatZ;
 }
-/* posizioni delle traverse: a passo pitch (del tratto), la prima a metà passo dall'inizio; [{ u, k, type }] */
-export function sleeperStations(T, arm) {
+/* posizioni delle traverse: a passo pitch (del tratto), la prima a metà passo dall'inizio; [{ u, k, type }].
+   skip(u) → true = lì niente traversa (F5: ci sono i traversoni di un deviatoio); la prima dopo un buco ha gap: true
+   (fra le due niente intaso) e la numerazione k conta solo quelle che restano */
+export function sleeperStations(T, arm, skip = null) {
   const L = T.H.length, out = [];
-  let u = armAt(arm, 0).pitch / 2, k = 1;
+  let u = armAt(arm, 0).pitch / 2, k = 1, gap = false;
   while (u <= L - 1e-9) {
     const c = armAt(arm, u);
-    out.push({ u, k: k++, type: c.sleeper });
+    if (skip && skip(u)) gap = true;
+    else { out.push(gap ? { u, k: k++, type: c.sleeper, gap: true } : { u, k: k++, type: c.sleeper }); gap = false; }
     u += c.pitch;
   }
   if (out.length && L - out[out.length - 1].u < armAt(arm, L).pitch / 2 - 1e-9 && out.length > 1) out.pop();   // l'ultima non sporge oltre il capo
@@ -356,10 +359,10 @@ export function cribMesh(type, G) {
   return out;
 }
 /* intasi di un binario: uno fra ogni coppia di traverse vicine, a metà strada; [{ k (della traversa prima), u, G, type }]
-   (G arrotondato al mm) */
+   (G arrotondato al mm). Non sopra un buco delle traverse (gap: lì l'intaso è quello del deviatoio) */
 export function cribStations(T, arm, ss = sleeperStations(T, arm)) {
   const out = [];
-  for (let i = 0; i + 1 < ss.length; i++) out.push({ k: ss[i].k, u: (ss[i].u + ss[i + 1].u) / 2, G: Math.round((ss[i + 1].u - ss[i].u) * 1000) / 1000, type: ss[i].type });
+  for (let i = 0; i + 1 < ss.length; i++) if (!ss[i + 1].gap) out.push({ k: ss[i].k, u: (ss[i].u + ss[i + 1].u) / 2, G: Math.round((ss[i + 1].u - ss[i].u) * 1000) / 1000, type: ss[i].type });
   return out;
 }
 
@@ -441,12 +444,63 @@ export function runsBy(us, arm, key) {
   }
   return runs.filter((r) => r.us.length > 1);
 }
-/* solidi delle rotaie del binario: [{ side, rail, pos, idx, u0, u1 }] */
-export function railSolids(T, arm, step = 1, chord = 0.002) {
-  const us = armStations(T, arm, step), out = [];
-  for (const run of runsBy(us, arm, (c) => c.rail)) {
-    const sh = railShape(run.cfg.rail, chord);
-    for (const [side, P] of [["left", sh.left], ["right", sh.right]]) {
+/* progressive us ristrette a [r0, r1] coi capi (r = null: tutte) */
+export function clipStations(us, r) {
+  if (!r) return us;
+  const [a, b] = r;
+  if (!(b - a > 1e-6)) return [];
+  return [a, ...us.filter((u) => u > a + 1e-6 && u < b - 1e-6), b];
+}
+/* tratti di una rotaia: [u0, u1] o una lista di [u0, u1] (F5: la rotaia del corretto ha un buco sotto ogni ago dritto);
+   null = tutto il binario; [] = niente */
+export function clipRanges(c) {
+  if (!c) return [null];
+  if (!c.length) return [];
+  return Array.isArray(c[0]) ? c : [c];
+}
+/* tratti tenuti di [0, L] togliendo i buchi gaps = { left, right } (liste di [u0, u1]) → { left, right } per railSolids,
+   o null se non ci sono buchi */
+export function keepRanges(L, gaps) {
+  if (!gaps.left.length && !gaps.right.length) return null;
+  const keep = (gs) => {
+    const out = [];
+    let u = 0;
+    for (const [a, b] of gs.map(([p, q]) => [Math.max(0, Math.min(p, q)), Math.min(L, Math.max(p, q))]).sort((p, q) => p[0] - q[0])) {
+      if (a > u + 1e-6) out.push([u, a]);
+      u = Math.max(u, b);
+    }
+    if (L > u + 1e-6) out.push([u, L]);
+    return out;
+  };
+  return { left: keep(gaps.left), right: keep(gaps.right) };
+}
+/* i tratti tenuti di [0, L] (clip di keepRanges, o null = tutto il binario) divisi dagli intervalli spans ([u0, u1]: i
+   deviatoi, 0.6.2, per colorarne le rotaie) → { out: { left, right } fuori da tutti, in: [{ left, right }] uno per span,
+   dentro quello }, liste di [u0, u1] per railSolids. Due span che si accavallano: il tratto comune va al primo per u0 */
+export function splitRanges(L, clip, spans) {
+  const base = (side) => (clip ? clipRanges(clip[side]).map((r) => r || [0, L]) : [[0, L]]);
+  const ord = spans.map((s, i) => ({ a: Math.max(0, Math.min(s[0], s[1])), b: Math.min(L, Math.max(s[0], s[1])), i })).sort((p, q) => p.a - q.a);
+  let end = -Infinity;
+  for (const s of ord) { s.a = Math.max(s.a, end); end = Math.max(end, s.b); }
+  const live = (rs) => rs.filter(([p, q]) => q - p > 1e-6);
+  const out = {}, inn = spans.map(() => ({}));
+  for (const side of ["left", "right"]) {
+    let rest = live(base(side));
+    for (const s of ord) {
+      inn[s.i][side] = s.b - s.a > 1e-6 ? live(rest.map(([p, q]) => [Math.max(p, s.a), Math.min(q, s.b)])) : [];
+      if (s.b - s.a > 1e-6) rest = live(rest.flatMap(([p, q]) => [[p, Math.min(q, s.a)], [Math.max(p, s.b), q]]));
+    }
+    out[side] = rest;
+  }
+  return { out, in: inn };
+}
+/* solidi delle rotaie del binario: [{ side, rail, pos, idx, u0, u1 }]. clip = { left, right }: i tratti della rotaia di
+   quel lato (clipRanges; F5: deviatoi e aghi), null = tutto il binario */
+export function railSolids(T, arm, step = 1, chord = 0.002, clip = null) {
+  const all = armStations(T, arm, step), out = [];
+  for (const side of ["left", "right"]) for (const r of clipRanges(clip && clip[side])) {
+    for (const run of runsBy(clipStations(all, r), arm, (c) => c.rail)) {
+      const P = railShape(run.cfg.rail, chord)[side];
       const rings = run.us.map((u) => { const R = railFrame(T, u); return P.map(([a, b]) => rf3(R, a, b)); });
       out.push({ side, rail: run.cfg.rail, u0: run.us[0], u1: run.us[run.us.length - 1], ...sweepRings(rings, P) });
     }
@@ -463,14 +517,25 @@ export function ballastSolids(T, arm, step = 1, nbFn = null, scAt = null, ss = s
   const L = T.H.length, eps = 1e-4;
   let uf = -1, ul = -1;
   if (ss.length) { uf = Math.max(0, ss[0].u - K.SLEEPERS[ss[0].type].b1 / 2000); ul = Math.min(L, ss[ss.length - 1].u + K.SLEEPERS[ss[ss.length - 1].type].b1 / 2000); }
-  const extra = ss.length ? [uf - eps, uf, ul, ul + eps].filter((x) => x > 0 && x < L) : [];
+  // F5 (0.6.2): dove mancano le traverse (i buchi sotto i traversoni di un deviatoio, ss[i].gap) l'incavo si chiude allo
+  // stesso modo, dalla faccia dell'ultima traversa a quella della prima dopo il buco: prima fra l'ultima traversa e i
+  // traversoni restava scoperta una fossa profonda quanto la traversa (prova dell'utente)
+  const holes = [];
+  for (let i = 0; i + 1 < ss.length; i++) if (ss[i + 1].gap) holes.push([ss[i].u + K.SLEEPERS[ss[i].type].b1 / 2000, ss[i + 1].u - K.SLEEPERS[ss[i + 1].type].b1 / 2000]);
+  const extra = ss.length ? [uf - eps, uf, ul, ul + eps, ...holes.flatMap(([a, b]) => [a, a + eps, b - eps, b])].filter((x) => x > 0 && x < L) : [];
   const us = [...new Set([...armStations(T, arm, step), ...extra])].sort((a, b) => a - b).filter((u, i, a) => i === 0 || u - a[i - 1] > 1e-6);
   const nb = nbFn ? nbFn(us) : null, iOf = new Map(us.map((u, i) => [u, i])), out = [];
-  const notchAt = (u) => ss.length > 0 && u >= uf - 1e-9 && u <= ul + 1e-9;
+  const notchAt = (u) => ss.length > 0 && u >= uf - 1e-9 && u <= ul + 1e-9 && !holes.some(([a, b]) => u > a + 1e-9 && u < b - 1e-9);
   const split = (opt.split || []).slice().sort((a, b) => a - b), partAt = (u) => split.filter((x) => x <= u + 1e-6).length;
   const key = (c, u) => [partAt(u), c.sleeper, c.crest, c.crestH, c.slope, c.depth, c.form, c.bottom, c.sub, c.between, c.cutL, c.cutR, c.fall].join("|");
   for (const run of runsBy(us, arm, key)) {
     let secs = run.us.map((u) => ballastSection(T, u, armAt(arm, Math.min(u + 1e-6, T.H.length)), nb ? nb[iOf.get(u)] : null, scAt, notchAt(u), opt.wallAt || null));
+    // opt.capAt(E, N) → quota massima o null (F5, 0.6.2: sotto i deviatoi il ballast del binario non sale sopra il ballast
+    // fra i traversoni): abbassa i punti della faccia di sopra, dalla cresta sinistra alla destra
+    if (opt.capAt) for (const s of secs) {
+      const f = s.R.f;
+      for (let k = BP.crestL; k <= BP.crestR; k++) { const [q, z] = s.pts[k], c = opt.capAt(f.x + q * f.nx, f.y + q * f.ny); if (c != null && z > c) s.pts[k] = [q, c]; }
+    }
     let rings = secs.map((s) => { const f = s.R.f; return s.pts.map(([q, z]) => [f.x + q * f.nx, f.y + q * f.ny, z]); });
     let uu = run.us;
     if (opt.tol > 0) {
@@ -629,15 +694,17 @@ export function railSegments(T, us, ref, tol = 0.001, maxLen = 200, lever = 0.09
    [{ i, u0, u1, cfg, rails: [{ side, rail, prof, segs, len }], beds: [solidi del ballast], volBed,
       sleepers: [{ k, u, type, pose, pitch, cant }], cribs: [{ k, u, G, type, pose }], volCrib, vol }]
    opt: step (sezioni), nbFn / scAt (vicini e supercompattato, come ballastSolids), tolRail / tolBal (m), chord
-   (profilo della rotaia) */
+   (profilo della rotaia), skip (traverse da togliere, come sleeperStations), railClip (rotaie per lato, come
+   railSolids), capAt (tetto del ballast sotto i deviatoi, come ballastSolids: 0.6.4, come nella vista) */
 export function trackPieces(T, arm, opt = {}) {
-  const { step = 1, nbFn = null, scAt = null, wallAt = null, tolRail = 0.001, tolBal = 0.005, chord = 0.0005 } = opt;
-  const L = T.H.length, parts = trackParts(arm, L, T.s0 || 0), ss = sleeperStations(T, arm), us = armStations(T, arm, step);
+  const { step = 1, nbFn = null, scAt = null, wallAt = null, tolRail = 0.001, tolBal = 0.005, chord = 0.0005, skip = null, railClip = null, capAt = null } = opt;
+  const L = T.H.length, parts = trackParts(arm, L, T.s0 || 0), ss = sleeperStations(T, arm, skip), us = armStations(T, arm, step);
   const partOf = (u) => { let k = 0; while (k + 1 < parts.length && u >= parts[k + 1].u0 - 1e-9) k++; return parts[k]; };
   for (const p of parts) {
     const pu = us.filter((u) => u >= p.u0 - 1e-9 && u <= p.u1 + 1e-9);
     p.rails = ["left", "right"].map((side) => {
-      const prof = railProfile(p.cfg.rail, side, chord), segs = railSegments(T, pu, prof.ref, tolRail);
+      const prof = railProfile(p.cfg.rail, side, chord);
+      const segs = clipRanges(railClip && railClip[side]).flatMap((r) => railSegments(T, r ? clipStations(pu, [Math.max(r[0], p.u0), Math.min(r[1], p.u1)]) : pu, prof.ref, tolRail));
       return { side, rail: p.cfg.rail, prof, segs, len: segs.reduce((a, s) => a + s.len, 0) };
     });
     p.sleepers = []; p.cribs = []; p.beds = []; p.volCrib = 0; p.volBed = 0;
@@ -651,12 +718,33 @@ export function trackPieces(T, arm, opt = {}) {
     p.cribs.push({ k: c.k, u: c.u, G: c.G, type: c.type, pose: sleeperPose(T, c.u, armAt(arm, c.u)) });
     p.volCrib += cribMesh(c.type, c.G).vol;
   }
-  for (const b of ballastSolids(T, arm, step, nbFn, scAt, ss, { split: parts.slice(1).map((p) => p.u0), tol: tolBal, wallAt })) {
+  for (const b of ballastSolids(T, arm, step, nbFn, scAt, ss, { split: parts.slice(1).map((p) => p.u0), tol: tolBal, wallAt, capAt })) {
     const p = partOf((b.u0 + b.u1) / 2);
     p.beds.push(b); p.volBed += meshVolume(b.pos, b.idx);
   }
   for (const p of parts) p.vol = p.volBed + p.volCrib;
   return parts;
+}
+/* rotaie del binario nei tratti ranges ({ left, right }: liste di [u0, u1], come railSolids), per l'IFC e il DXF: le
+   rotaie dei deviatoi (0.6.4, dal G.E. ai giunti d'uscita), che stanno col deviatoio e non col binario.
+   → [{ side, rail, prof, segs, len, u0, u1 }], spezzate dove cambia la rotaia; opt: step, tolRail, chord come trackPieces */
+export function railPieces(T, arm, ranges, opt = {}) {
+  const { step = 1, tolRail = 0.001, chord = 0.0005 } = opt, us = armStations(T, arm, step), out = [];
+  for (const side of ["left", "right"]) for (const r of clipRanges(ranges && ranges[side])) {
+    for (const run of runsBy(clipStations(us, r), arm, (c) => c.rail)) {
+      const prof = railProfile(run.cfg.rail, side, chord), segs = railSegments(T, run.us, prof.ref, tolRail);
+      if (segs.length) out.push({ side, rail: run.cfg.rail, prof, segs, len: segs.reduce((a, s) => a + s.len, 0), u0: run.us[0], u1: run.us[run.us.length - 1] });
+    }
+  }
+  return out;
+}
+/* parallelepipedo orizzontale (centro c, asse (ax, ay), lungo len, largo w, da z0 a z1) in coda a pos / idx (i traversoni
+   dei deviatoi: la vista e il DXF) */
+export function pushBox(pos, idx, c, ax, ay, len, w, z0, z1) {
+  const nx = -ay, ny = ax, h = len / 2, k = w / 2, b = pos.length / 3;
+  for (const z of [z0, z1]) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pos.push(c[0] + s * h * ax + t * k * nx, c[1] + s * h * ay + t * k * ny, z);
+  idx.push(b, b + 2, b + 1, b, b + 3, b + 2, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; idx.push(b + i, b + j, b + 4 + j, b + i, b + 4 + j, b + 4 + i); }
 }
 /* volume e massa di una traversa del tipo (scheda del fornitore se c'è, altrimenti calcestruzzo × volume) */
 export function sleeperQty(type) {
@@ -702,6 +790,15 @@ export function psetValues(kind, x, ctx = {}) {
       bottom: c.bottom === "sc" ? lb.bSc : lb.bSec, fall: c.fall === "left" ? lb.fallL : c.fall === "right" ? lb.fallR : lb.fallBoth, crest: c.crest, crestH: c.crestH, slope: c.slope, depth: c.depth, form: c.form, sub: c.bottom === "sc" ? c.sub : null,
       sleeper: K.SLEEPERS[c.sleeper].label, pitch: c.pitch, between: c.between === "crest" ? lb.bwCrest : lb.bwSleeper, cutL: c.cutL, cutR: c.cutR,
     };
+  }
+  // 0.6.4: il deviatoio (x = { name, key, side, fs, main, branch, sta, len, E, N, nB, nF, volC, vol, com }: track-switch
+  // turnoutExport) e un suo traversone o traversa «F» (x = { n, sta, len, type (etichetta), vol, kg, o }; ctx.name = il
+  // corretto, ctx.turnout = il deviatoio). bNum = il numero del piano di posa come sta nel disegno («490D», «F»)
+  if (kind === "turnout") {
+    return { turnout: x.name, track: x.main, toType: x.key, fs: x.fs, toSide: x.side, branch: x.branch, sta: x.sta, length: x.len, E: x.E, N: x.N, nBear: x.nB, nSl: x.nF, volC: x.volC, vol: x.vol, com: x.com };
+  }
+  if (kind === "bearer") {
+    return { turnout: ctx.turnout, track: ctx.name, bNum: x.n != null && String(x.n) !== "" ? String(x.n) : null, sta: x.sta, sleeper: x.type, length: x.len, volC: x.vol, kg: x.kg, E: x.o[0], N: x.o[1], zBase: x.o[2] };
   }
   return {};
 }

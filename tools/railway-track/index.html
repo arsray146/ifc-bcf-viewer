@@ -255,6 +255,15 @@ body.pod-off #pod{display:none}
 .dtab input::placeholder{color:var(--faint);font-style:italic}
 .dtab .vr.sel,.ptab .vr.sel{background:var(--panel-2)}
 .stab .vr{grid-template-columns:minmax(84px,1.4fr) minmax(56px,1fr) 22px;min-width:180px}
+/* deviatoi (F5): elenco a righe, la riga scelta col filo ambra */
+.ttab{border:1px solid var(--line);border-radius:var(--r-xs);margin:6px 0;max-height:260px;overflow:auto;scrollbar-width:thin}
+.ttab .tr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;width:100%;padding:6px 8px;border:none;border-bottom:1px solid var(--line);background:none;color:var(--text);text-align:left;font:400 11.5px/1.3 var(--mono)}
+.ttab .tr:last-child{border-bottom:none}
+.ttab button.tr{cursor:pointer}.ttab button.tr:hover{background:var(--panel-2)}
+.ttab .tr.sel{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--amber)}
+.ttab .tr b{font-weight:600}
+.ttab .tr .m{grid-column:1/-1;color:var(--muted);font-size:10.5px}
+.ttab .tr .w{color:var(--amber)}
 .ptab .vr{grid-template-columns:18px minmax(0,1.7fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.7fr) 18px 18px;min-width:0}
 .dtab{max-height:340px}
 .dtab .vx,.ptab .vx{width:18px}
@@ -468,6 +477,10 @@ body.scpick #cv{cursor:crosshair}
       <div class="sec-h"><h2 data-i18n="ar.title">Armamento</h2><span class="cnt" id="arCnt"></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="sec-b" id="arBody"></div>
     </section>
+    <section class="sec" data-sec="to">
+      <div class="sec-h"><h2 data-i18n="to.title">Deviatoi</h2><span class="cnt" id="toCnt"></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="sec-b" id="toBody"></div>
+    </section>
     <section class="sec" data-sec="sc">
       <div class="sec-h"><h2 data-i18n="sc.title">Supercompattato e muri</h2><span class="cnt" id="scCnt"></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
       <div class="sec-b" id="scBody"></div>
@@ -567,6 +580,7 @@ const I18N = {
     "w.privacy": "I file non escono dal browser. Il lavoro si salva da solo in questo browser.", "w.close": "Chiudi",
     "tr.title": "Elementi", "tr.close": "Chiudi l'albero (E)", "tr.save": "Salva progetto", "tr.saveT": "Scarica il progetto in un file .track, da riaprire qui o su un altro PC (Ctrl+S)",
     "tr.new": "Nuovo progetto", "tr.newArm": "Clic ancora: svuota tutto", "tr.empty": "Nessun binario: apri gli assi in LandXML.",
+    "to.title": "Deviatoi", "tr.to": "Deviatoi", "tr.toNew": "{n} da confermare", "t.toFound": "Trovati {n} deviatoi dove un binario si stacca da un altro: aggiungili dal pannello «Deviatoi».", "to.found": "{n} binari si staccano da un altro col deviato di un deviatoio RFI. Aggiungi quelli giusti:", "to.add": "Aggiungi", "to.addAll": "Aggiungi tutti", "to.on": "su {m} a {s} · deviato {b}", "to.kink": "stacco non tangente di {a}\"", "to.placed": "Deviatoi del progetto", "to.geAt": "G.E. {s}", "to.none": "Nessun deviatoio. Se un binario si stacca da un altro col deviato di un deviatoio RFI, qui compare la proposta; oppure «Nuovo deviatoio».", "to.new": "Nuovo deviatoio", "to.newT": "Un deviatoio sul binario attivo, al punto scelto (o a metà): poi tipo, lato, verso e progressiva qui sotto", "to.help": "Geometria e piano di posa dei traversoni dai tipologici RFI (S60E1: 170/0,12, 250/0,092, 250/0,12, 400/0,074, 400/0,094, 1200/0,040). Il deviatoio sta dritto dal G.E. lungo il corretto. Sotto il deviatoio i traversoni in c.a.p. e le traverse «F» del piano di posa prendono il posto delle traverse dei binari, col ballast fra i traversoni. Gli aghi, il dritto sul corretto e il curvo sul deviato, vanno dalla punta al tallone, assottigliati contro il contrago; di fronte al cuore le controrotaie UIC 33. Le rotaie del deviatoio, dal giunto d'inizio ai giunti d'uscita, sono in acciaio ambrato, aghi e controrotaie in rame, i traversoni velati d'ambra (nel deviatoio scelto arancione e rosso). Dove mancano i disegni RFI (250/0,092, 250/0,12, 1200/0,040) aghi e controrotaie sono ricavati dal piano di posa e da FS 9711. Le comunicazioni (interasse 3,555, 3,935 e 4,000 m; anche FS 9985, 9986 e 9987, col secondo deviatoio sulla diagonale) sono due deviatoi coi tipi «… COM …»: ognuno porta la sua metà del piano di posa, coi traversoni lunghi comuni ai due binari. Il riconoscimento le accoppia; a mano, dal pannello del deviatoio si aggiunge l'altro. Nell'IFC e nel DXF il deviatoio va col binario del suo corretto, con tutti i suoi pezzi: rotaie, aghi, controrotaie, traversoni col numero del piano di posa, traverse «F» e ballast fra i traversoni.", "to.type": "Tipo", "to.side": "Lato", "to.dx": "destro (DX)", "to.sx": "sinistro (SX)", "to.main": "Corretto", "to.dir": "Verso", "to.dirUp": "progressive crescenti", "to.dirDown": "progressive decrescenti", "to.ge": "G.E. (giunto d'ingresso)", "to.branch": "Binario deviato", "to.cg": "C.G. (centro geometrico)", "to.pmc": "PMC (punta matematica del cuore)", "to.gu": "G.U. (giunti d'uscita)", "to.geom": "Geometria", "to.geomV": "R {r} m · α {a}° · a {ta} · b {tb} m", "to.bear": "Traversoni", "to.bearV": "{n} in c.a.p. 300 × 220 mm + {f} traverse «F» (RFI 230)", "to.blade": "Aghi", "to.bladeV": "lunghi {l} m · punta {pa} · {pb} · tallone {ta} · {tb} m dal G.E. (curvo · dritto)", "to.bladeRfi": "Aghi dal tracciato geometrico {fs}.", "to.bladeCassa": "Aghi ricavati dal piano di posa (manca il loro tracciato RFI): tallone dopo il traversone della campata del tallone e punta prima della cassa di manovra come in FS 9711; aghi lunghi uguali, con la stessa apertura al tallone ({h} mm).", "to.bladeGe": "Aghi ricavati dal piano di posa (manca il loro tracciato RFI): tallone dopo il traversone della campata del tallone come in FS 9711; punta a 1,7925 m dal G.E. come in FS 9711 e 9712, perché il piano di posa non ha la cassa di manovra; aghi lunghi uguali, con la stessa apertura al tallone ({h} mm).", "to.bladeNoBr": "Gli aghi si disegnano quando c'è il binario deviato che parte dal G.E.: fino ad allora le rotaie del corretto restano intere.", "to.check": "Controrotaie", "to.checkV": "{m} UIC 33, lunghe {l} m · da {a} a {b} m dalla PMC · gola 40 mm (85 ai capi)", "to.checkRfi": "Controrotaie dal piano di posa {fs}.", "to.checkDer": "Controrotaie ricavate (manca il loro piano di posa RFI): quelle di FS 9711, alla stessa distanza dalla PMC.", "to.out": "Il deviatoio esce dal binario del corretto: sposta il G.E. o cambia verso.", "to.mainOff": "Il corretto non è in rettifilo sotto il deviatoio: si scosta {d} mm dalla retta del deviatoio a {x} m dal G.E.", "to.devBad": "Il deviato del binario {b} si scosta {d} mm dal deviato RFI (a {x} m dal G.E.): controlla tipo, lato e G.E.", "to.dev": "Deviato del binario", "to.devV": "entro {d} mm dal deviato RFI", "to.pair": "comunicazione", "to.com": "Comunicazione", "to.comV": "interasse {i} m · {k}", "to.comStd": "i due deviatoi sui binari paralleli", "to.comDiag1": "metà sul binario parallelo, col deviato sulla diagonale", "to.comDiag2": "metà sulla diagonale, col deviato verso il binario parallelo", "to.comMate": "Altro deviatoio", "to.comMiss": "Manca l'altro deviatoio della comunicazione: va su {m} col G.E. a {s}.", "to.comAdd": "Aggiungi l'altro deviatoio", "to.comNear": "Manca l'altro deviatoio, e nessun binario passa dove andrebbe (interasse {i} m): il più vicino, {m}, sta a {d} cm.", "to.comNone": "Manca l'altro deviatoio, e nessun binario parallelo passa dove andrebbe (interasse {i} m).", "to.zoom": "Inquadra", "to.del": "Togli",
     "ar.title": "Armamento", "ar.rail": "Rotaia", "ar.sleeper": "Traversa", "ar.pitch": "Passo", "ar.bottom": "Fondo del ballast", "ar.bSec": "sezione tipo", "ar.bSc": "supercompattato",
     "ar.share": "Un ballast solo coi binari vicini, diviso a metà interasse", "ar.sec": "Sezione del ballast", "ar.crest": "Cresta", "ar.crestU": "m dal fianco interno della rotaia", "ar.crestH": "Sopra la traversa",
     "ar.slope": "Scarpa", "ar.slopeU": "orizz. / vert.", "ar.depth": "Fondo", "ar.depthU": "m sotto la livelletta, sull'asse", "ar.form": "Pendenza del fondo", "ar.sub": "Sub-ballast", "ar.subU": "m sopra il supercompattato", "ar.dflt": "dalla traversa",
@@ -658,16 +672,17 @@ const I18N = {
     "dw.src": "Dal disegno: pianta «{p}», livelletta «{q}». Le clotoidi del disegno sono tratti rettilinei corti.",
     "ix.btn": "Esporta IFC", "ix.btnT": "Scarica un IFC 4x3 con assi, rotaie, traverse una per una, ballast e Pset, nelle coordinate dei binari",
     "ix.title": "Esporta IFC 4x3", "ix.tracks": "Binari", "ix.nSl": "{n} traverse", "ix.align": "Assi dei binari (IfcAlignment)", "ix.go": "Esporta",
-    "ix.help": "Coordinate del file = quelle dei binari (niente IfcMapConversion): si federa così com'è, anche coi modelli di Civil 3D. Per binario un IfcRailwayPart .TRACK.; per tratto (senza tratti, uno al km) le due rotaie (IfcRail: il profilo vero estruso lungo la rotaia, entro 1 mm) e il ballast (IfcCourse .BALLASTBED.) che raccoglie gli intasi fra le traverse; le traverse una per una (IfcTrackElement .SLEEPER.), la forma del tipo scritta una volta. Pset dal modello del pannello Pset, anche per il progetto (IfcProject) e il sito (IfcSite); lunghezza e volume del ballast anche in Qto_CourseBaseQuantities.",
-    "ix.none": "Nessun binario scelto.", "ix.busy": "Scrivo l'IFC…", "ix.done": "IFC esportato: {f} — {r} rotaie, {s} traverse, {b} ballast con {c} intasi, {a} assi, {mb} MB.", "ix.fail": "IFC non esportato: {m}",
+    "ix.help": "Coordinate del file = quelle dei binari (niente IfcMapConversion): si federa così com'è, anche coi modelli di Civil 3D. Per binario un IfcRailwayPart .TRACK.; per tratto (senza tratti, uno al km) le due rotaie (IfcRail: il profilo vero estruso lungo la rotaia, entro 1 mm) e il ballast (IfcCourse .BALLASTBED.) che raccoglie gli intasi fra le traverse; le traverse una per una (IfcTrackElement .SLEEPER.), la forma del tipo scritta una volta. Pset dal modello del pannello Pset, anche per il progetto (IfcProject) e il sito (IfcSite); lunghezza e volume del ballast anche in Qto_CourseBaseQuantities. I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello): un IfcRailwayPart .TURNOUTTRACK. dentro il suo .TRACK., con le rotaie dal giunto d'inizio ai giunti d'uscita dei due binari (IfcRail .RAIL.), gli aghi (.BLADE.), le controrotaie (.CHECKRAIL.), i traversoni uno per uno (IfcTrackElement .SLEEPER., col numero del piano di posa), le traverse «F» e il ballast fra i traversoni.",
+    "ix.none": "Nessun binario scelto.", "ix.busy": "Scrivo l'IFC…", "ix.done": "IFC esportato: {f} — {r} rotaie, {s} traverse, {t} deviatoi con {tb} traversoni, {b} ballast con {c} intasi, {a} assi, {mb} MB.", "ix.fail": "IFC non esportato: {m}",
     "ix.fastTitle": "Modalità fast accesa", "ix.fastBody": "Con la modalità fast la linea delle rotaie e le sezioni del ballast si prendono ogni 10 m: in curva sarebbero spezzate. Esporto al passo pieno? Traverse e assi non cambiano col passo.",
     "ix.fastFull": "Passo pieno ed esporta", "ix.fastAsIs": "Esporta così (10 m)",
     "dx.btn": "Esporta DXF", "dx.btnT": "Scarica un DXF coi solidi veri di rotaie, traverse e ballast e i Pset nei dati degli oggetti: AutoCAD e Civil 3D lo aprono, «Salva con nome» lo fa DWG",
     "dx.title": "Esporta i solidi in DXF (per il DWG)",
-    "dx.help": "Il DWG non si scrive nel browser: il DXF ha solidi veri (3DSOLID) che AutoCAD e Civil 3D aprono così come sono, poi «Salva con nome» lo fa DWG. Coordinate vere dei binari. Per tratto (senza tratti, uno al km) le due rotaie, un solido ciascuna con le sezioni vere entro 1 mm, e il ballast; traverse e intasi come blocchi, inseriti uno per uno. Un layer per binario e componente. L'asse di ogni binario è una polilinea 3D alla quota della livelletta e porta i Pset del binario; se il modello dà Pset al progetto e al sito, li portano due punti nell'origine del sito. I Pset del pannello Pset viaggiano nei dati estesi di ogni oggetto (XDATA «VIEWIFC»). Il file è pesante: circa 16 MB per km di binario (il DWG salvato da AutoCAD circa 6).",
-    "dx.busy": "Scrivo il DXF…", "dx.done": "DXF esportato: {f} — {r} rotaie, {s} traverse, {b} solidi di ballast, {c} intasi, {mb} MB.", "dx.fail": "DXF non esportato: {m}",
-    "dx.lRails": "Rotaie", "dx.lSleepers": "Traverse", "dx.lCribs": "Intasi", "dx.lBallast": "Ballast", "dx.lAxis": "Asse", "dx.lPrj": "Progetto e sito",
+    "dx.help": "Il DWG non si scrive nel browser: il DXF ha solidi veri (3DSOLID) che AutoCAD e Civil 3D aprono così come sono, poi «Salva con nome» lo fa DWG. Coordinate vere dei binari. Per tratto (senza tratti, uno al km) le due rotaie, un solido ciascuna con le sezioni vere entro 1 mm, e il ballast; traverse e intasi come blocchi, inseriti uno per uno. Un layer per binario e componente. L'asse di ogni binario è una polilinea 3D alla quota della livelletta e porta i Pset del binario; se il modello dà Pset al progetto e al sito, li portano due punti nell'origine del sito. I Pset del pannello Pset viaggiano nei dati estesi di ogni oggetto (XDATA «VIEWIFC»). I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello), sui suoi layer: traversoni (un solido ciascuno, col numero del piano di posa) e traverse «F», rotaie dei deviatoi, aghi e controrotaie, ballast fra i traversoni. Il file è pesante: circa 16 MB per km di binario (il DWG salvato da AutoCAD circa 6).",
+    "dx.busy": "Scrivo il DXF…", "dx.done": "DXF esportato: {f} — {r} rotaie, {s} traverse, {t} deviatoi con {tb} traversoni, {b} solidi di ballast, {c} intasi, {mb} MB.", "dx.fail": "DXF non esportato: {m}",
+    "dx.lRails": "Rotaie", "dx.lSleepers": "Traverse", "dx.lCribs": "Intasi", "dx.lBallast": "Ballast", "dx.lAxis": "Asse", "dx.lPrj": "Progetto e sito", "dx.lBearers": "Traversoni", "dx.lToRails": "Rotaie dei deviatoi", "dx.lBlades": "Aghi e controrotaie",
     "ifc.site": "Sito", "ifc.railway": "Armamento ferroviario", "ifc.track": "Binario", "ifc.railL": "Rotaia sinistra", "ifc.railR": "Rotaia destra", "ifc.sleeper": "Traversa", "ifc.ballast": "Ballast", "ifc.crib": "Intaso",
+    "ifc.turnout": "Deviatoio", "ifc.bearer": "Traversone", "ifc.bladeS": "Ago dritto", "ifc.bladeC": "Ago curvo", "ifc.check": "Controrotaia", "ifc.toBallast": "Ballast fra i traversoni", "ifc.plainF": "Traversa F",
     "ifc.steel": "Acciaio", "ifc.concrete": "Calcestruzzo armato precompresso", "ifc.stone": "Pietrisco", "ifc.offset": "Offset dall'asse ricevuto", "ifc.left": "S", "ifc.right": "D",
     "ps.title": "Pset", "ps.preview": "Nell'IFC, a {p}", "ps.yes": "sì", "ps.no": "no",
     "ps.help": "Quali Property Set scrivere sugli oggetti dell'IFC (binario, rotaie, traverse, ballast) e da dove viene ogni proprietà: un campo dell'armamento o un valore fisso. Il modello si salva nel progetto e si esporta in .json per riusarlo. Sotto, i Pset al punto scelto del binario attivo.",
@@ -677,7 +692,8 @@ const I18N = {
     "ps.noEmpty": "Una proprietà deve avere un nome.", "ps.imported": "Modello Pset da {f}: {n} Pset.", "ps.badFile": "{f} non è un modello Pset (.json esportato da qui, dalla Trazione elettrica o da Sviluppo profili).",
     "pw.noName": "Pset senza nome: non si scrive.", "pw.stdPrefix": "I nomi Pset_ e Qto_ sono dei Pset standard di buildingSMART: per un Pset proprio usa un altro prefisso.", "pw.noKinds": "Non si applica a nessun oggetto.",
     "pw.dupSet": "Un altro Pset con lo stesso nome sugli stessi oggetti.", "pw.dupProp": "Proprietà con lo stesso nome di un'altra.", "pw.noKey": "Scegli il campo.", "pw.badConst": "Il valore fisso non è del tipo IFC scelto.",
-    "pk.project": "Progetto", "pk.site": "Sito", "pk.track": "Binario", "pk.rail": "Rotaia", "pk.sleeper": "Traversa", "pk.ballast": "Ballast",
+    "pk.project": "Progetto", "pk.site": "Sito", "pk.track": "Binario", "pk.rail": "Rotaia", "pk.sleeper": "Traversa", "pk.ballast": "Ballast", "pk.turnout": "Deviatoio", "pk.bearer": "Traversone",
+    "pf.turnout": "Deviatoio", "pf.toType": "Tipo di deviatoio", "pf.fs": "Disegno RFI", "pf.toSide": "Mano", "pf.branch": "Binario deviato", "pf.nBear": "Traversoni", "pf.bNum": "Numero nel piano di posa", "pf.com": "Interasse della comunicazione",
     "pf.prj": "Progetto", "pf.nTr": "Binari", "pf.track": "Binario", "pf.part": "Tratto", "pf.from": "Progressiva iniziale", "pf.to": "Progressiva finale", "pf.length": "Lunghezza", "pf.side": "Lato", "pf.rail": "Rotaia", "pf.kgm": "Massa per metro (kg/m)", "pf.kg": "Massa (kg)", "pf.railKg": "Massa delle rotaie (kg)", "pf.tilt": "Inclinazione",
     "pf.sleeper": "Traversa", "pf.pitch": "Passo", "pf.num": "Numero", "pf.sta": "Progressiva", "pf.E": "Est", "pf.N": "Nord", "pf.zBase": "Quota della base", "pf.cant": "Sopraelevazione", "pf.volC": "Volume di calcestruzzo", "pf.nSl": "Traverse",
     "pf.vol": "Volume del ballast", "pf.volBed": "Volume del letto", "pf.volCrib": "Volume degli intasi", "pf.bottom": "Fondo", "pf.crest": "Cresta dal fianco della rotaia", "pf.crestH": "Cresta sopra la traversa", "pf.slope": "Scarpa", "pf.depth": "Fondo sotto la livelletta", "pf.form": "Pendenza del fondo", "pf.sub": "Sub-ballast",
@@ -746,6 +762,7 @@ const I18N = {
     "w.privacy": "Files never leave the browser. Your work saves itself in this browser.", "w.close": "Close",
     "tr.title": "Items", "tr.close": "Close the tree (E)", "tr.save": "Save project", "tr.saveT": "Download the project as a .track file, to reopen here or on another PC (Ctrl+S)",
     "tr.new": "New project", "tr.newArm": "Click again: clear everything", "tr.empty": "No tracks: open the LandXML alignments.",
+    "to.title": "Turnouts", "tr.to": "Turnouts", "tr.toNew": "{n} to confirm", "t.toFound": "Found {n} turnouts where a track branches off another: add them from the «Turnouts» panel.", "to.found": "{n} tracks branch off another with the diverging track of an RFI turnout. Add the right ones:", "to.add": "Add", "to.addAll": "Add all", "to.on": "on {m} at {s} · diverging {b}", "to.kink": "non-tangent branch of {a}\"", "to.placed": "Turnouts in the project", "to.geAt": "begin {s}", "to.none": "No turnouts. When a track branches off another with the diverging track of an RFI turnout, the proposal shows up here; or «New turnout».", "to.new": "New turnout", "to.newT": "A turnout on the active track, at the picked point (or halfway): then type, side, direction and chainage below", "to.help": "Geometry and bearer layout from the RFI standard drawings (S60E1: 170/0.12, 250/0.092, 250/0.12, 400/0.074, 400/0.094, 1200/0.040). The turnout lies straight from its begin joint along the main track. Under the turnout the prestressed concrete bearers and the «F» sleepers of the layout replace the track sleepers, with ballast between the bearers. The switch blades, the straight one on the main track and the curved one on the diverging track, run from tip to heel, thinned against the stock rail; opposite the crossing, the UIC 33 check rails. The turnout rails, from the begin joint to the end joints, are in amber steel, blades and check rails in copper, bearers tinted amber (orange and red in the selected turnout). Where the RFI drawings are missing (250/0.092, 250/0.12, 1200/0.040) blades and check rails are derived from the bearer layout and from FS 9711. Crossovers (track spacing 3.555, 3.935 and 4.000 m; also FS 9985, 9986 and 9987, with the second turnout on the diagonal) are two turnouts with the «… COM …» types: each carries its half of the bearer layout, with the long bearers shared by both tracks. Recognition pairs them; by hand, the turnout panel adds the other one. In the IFC and DXF the turnout goes with the track of its main line, with all its parts: rails, blades, check rails, bearers with the layout number, «F» sleepers and ballast between the bearers.", "to.type": "Type", "to.side": "Side", "to.dx": "right-hand (DX)", "to.sx": "left-hand (SX)", "to.main": "Main track", "to.dir": "Direction", "to.dirUp": "increasing chainage", "to.dirDown": "decreasing chainage", "to.ge": "Begin joint", "to.branch": "Diverging track", "to.cg": "Geometric centre", "to.pmc": "Theoretical crossing point", "to.gu": "End joints", "to.geom": "Geometry", "to.geomV": "R {r} m · α {a}° · a {ta} · b {tb} m", "to.bear": "Bearers", "to.bearV": "{n} prestressed concrete 300 × 220 mm + {f} «F» sleepers (RFI 230)", "to.blade": "Switch blades", "to.bladeV": "{l} m long · tip {pa} · {pb} · heel {ta} · {tb} m from the begin joint (curved · straight)", "to.bladeRfi": "Switch blades from the geometric layout of {fs}.", "to.bladeCassa": "Switch blades derived from the bearer layout (no RFI drawing of them): heel after the bearer of the heel bay and tip before the switch machine as in FS 9711; blades of equal length, with the same heel opening ({h} mm).", "to.bladeGe": "Switch blades derived from the bearer layout (no RFI drawing of them): heel after the bearer of the heel bay as in FS 9711; tip at 1.7925 m from the begin joint as in FS 9711 and 9712, since the layout has no switch machine; blades of equal length, with the same heel opening ({h} mm).", "to.bladeNoBr": "The switch blades are drawn when the diverging track starts at the begin joint: until then the main track rails stay whole.", "to.check": "Check rails", "to.checkV": "{m} UIC 33, {l} m long · from {a} to {b} m from the crossing point · flangeway 40 mm (85 at the ends)", "to.checkRfi": "Check rails from the bearer layout of {fs}.", "to.checkDer": "Check rails derived (no RFI layout of them): those of FS 9711, at the same distance from the crossing point.", "to.out": "The turnout runs off the main track: move the begin joint or flip the direction.", "to.mainOff": "The main track is not straight under the turnout: it is {d} mm off the turnout's straight line at {x} m from the begin joint.", "to.devBad": "The diverging track {b} is {d} mm off the RFI diverging line (at {x} m from the begin joint): check type, side and begin joint.", "to.dev": "Diverging track", "to.devV": "within {d} mm of the RFI line", "to.pair": "crossover", "to.com": "Crossover", "to.comV": "track spacing {i} m · {k}", "to.comStd": "both turnouts on the parallel tracks", "to.comDiag1": "half on the parallel track, diverging onto the diagonal", "to.comDiag2": "half on the diagonal, diverging to the parallel track", "to.comMate": "Other turnout", "to.comMiss": "The crossover's other turnout is missing: it goes on {m} with its begin joint at {s}.", "to.comAdd": "Add the other turnout", "to.comNear": "The other turnout is missing and no track passes where it would go (spacing {i} m): the nearest, {m}, is {d} cm away.", "to.comNone": "The other turnout is missing and no parallel track passes where it would go (spacing {i} m).", "to.zoom": "Zoom", "to.del": "Remove",
     "ar.title": "Permanent way", "ar.rail": "Rail", "ar.sleeper": "Sleeper", "ar.pitch": "Spacing", "ar.bottom": "Ballast bottom", "ar.bSec": "standard section", "ar.bSc": "formation layer",
     "ar.share": "One ballast with nearby tracks, split at half the track spacing", "ar.sec": "Ballast cross-section", "ar.crest": "Crest", "ar.crestU": "m from the rail gauge face", "ar.crestH": "Above the sleeper",
     "ar.slope": "Side slope", "ar.slopeU": "horiz. / vert.", "ar.depth": "Bottom", "ar.depthU": "m below track level, on the axis", "ar.form": "Bottom cross-fall", "ar.sub": "Sub-ballast", "ar.subU": "m above the formation layer", "ar.dflt": "from the sleeper",
@@ -837,16 +854,17 @@ const I18N = {
     "dw.src": "From drawings: plan “{p}”, design level “{q}”. The drawing's clothoids are short straight pieces.",
     "ix.btn": "Export IFC", "ix.btnT": "Download an IFC 4x3 with alignments, rails, sleepers one by one, ballast and Psets, in the tracks' coordinates",
     "ix.title": "Export IFC 4x3", "ix.tracks": "Tracks", "ix.nSl": "{n} sleepers", "ix.align": "Track alignments (IfcAlignment)", "ix.go": "Export",
-    "ix.help": "File coordinates = the tracks' coordinates (no IfcMapConversion): it federates as is, Civil 3D models included. One IfcRailwayPart .TRACK. per track; per section (without sections, one per km) the two rails (IfcRail: the true profile extruded along the rail, within 1 mm) and the ballast (IfcCourse .BALLASTBED.) holding the cribs between sleepers; sleepers one by one (IfcTrackElement .SLEEPER.), the type's shape written once. Psets from the template of the Psets panel, also for the project (IfcProject) and the site (IfcSite); ballast length and volume also in Qto_CourseBaseQuantities.",
-    "ix.none": "No track chosen.", "ix.busy": "Writing the IFC…", "ix.done": "IFC exported: {f} — {r} rails, {s} sleepers, {b} ballast with {c} cribs, {a} alignments, {mb} MB.", "ix.fail": "IFC not exported: {m}",
+    "ix.help": "File coordinates = the tracks' coordinates (no IfcMapConversion): it federates as is, Civil 3D models included. One IfcRailwayPart .TRACK. per track; per section (without sections, one per km) the two rails (IfcRail: the true profile extruded along the rail, within 1 mm) and the ballast (IfcCourse .BALLASTBED.) holding the cribs between sleepers; sleepers one by one (IfcTrackElement .SLEEPER.), the type's shape written once. Psets from the template of the Psets panel, also for the project (IfcProject) and the site (IfcSite); ballast length and volume also in Qto_CourseBaseQuantities. Turnouts go with the track of their main line (or with the diverging track, if only that one is exported): an IfcRailwayPart .TURNOUTTRACK. inside its .TRACK., with the rails from the begin joint to the end joints of both tracks (IfcRail .RAIL.), the switch blades (.BLADE.), the check rails (.CHECKRAIL.), the bearers one by one (IfcTrackElement .SLEEPER., with the layout number), the «F» sleepers and the ballast between the bearers.",
+    "ix.none": "No track chosen.", "ix.busy": "Writing the IFC…", "ix.done": "IFC exported: {f} — {r} rails, {s} sleepers, {t} turnouts with {tb} bearers, {b} ballast with {c} cribs, {a} alignments, {mb} MB.", "ix.fail": "IFC not exported: {m}",
     "ix.fastTitle": "Fast mode is on", "ix.fastBody": "In fast mode the rail line and the ballast sections are taken every 10 m: in curves they would be broken. Export at the full step? Sleepers and alignments do not depend on the step.",
     "ix.fastFull": "Full step and export", "ix.fastAsIs": "Export as is (10 m)",
     "dx.btn": "Export DXF", "dx.btnT": "Download a DXF with true solids for rails, sleepers and ballast and the Psets in the objects' data: AutoCAD and Civil 3D open it, «Save as» makes it a DWG",
     "dx.title": "Export the solids to DXF (for DWG)",
-    "dx.help": "DWG cannot be written in the browser: the DXF holds true solids (3DSOLID) that AutoCAD and Civil 3D open as they are, then «Save as» makes it a DWG. True track coordinates. Per section (without sections, one per km) the two rails, one solid each with the true sections within 1 mm, and the ballast; sleepers and cribs as blocks, inserted one by one. One layer per track and component. Each track's alignment is a 3D polyline at the track level and carries the track's Psets; if the template gives Psets to the project and the site, two points at the site origin carry them. The Psets of the Psets panel travel in each object's extended data (XDATA «VIEWIFC»). The file is heavy: about 16 MB per km of track (the DWG saved by AutoCAD about 6).",
-    "dx.busy": "Writing the DXF…", "dx.done": "DXF exported: {f} — {r} rails, {s} sleepers, {b} ballast solids, {c} cribs, {mb} MB.", "dx.fail": "DXF not exported: {m}",
-    "dx.lRails": "Rails", "dx.lSleepers": "Sleepers", "dx.lCribs": "Cribs", "dx.lBallast": "Ballast", "dx.lAxis": "Alignment", "dx.lPrj": "Project and site",
+    "dx.help": "DWG cannot be written in the browser: the DXF holds true solids (3DSOLID) that AutoCAD and Civil 3D open as they are, then «Save as» makes it a DWG. True track coordinates. Per section (without sections, one per km) the two rails, one solid each with the true sections within 1 mm, and the ballast; sleepers and cribs as blocks, inserted one by one. One layer per track and component. Each track's alignment is a 3D polyline at the track level and carries the track's Psets; if the template gives Psets to the project and the site, two points at the site origin carry them. The Psets of the Psets panel travel in each object's extended data (XDATA «VIEWIFC»). Turnouts go with the track of their main line (or with the diverging track, if only that one is exported), on its layers: bearers (one solid each, with the layout number) and «F» sleepers, turnout rails, switch blades and check rails, ballast between the bearers. The file is heavy: about 16 MB per km of track (the DWG saved by AutoCAD about 6).",
+    "dx.busy": "Writing the DXF…", "dx.done": "DXF exported: {f} — {r} rails, {s} sleepers, {t} turnouts with {tb} bearers, {b} ballast solids, {c} cribs, {mb} MB.", "dx.fail": "DXF not exported: {m}",
+    "dx.lRails": "Rails", "dx.lSleepers": "Sleepers", "dx.lCribs": "Cribs", "dx.lBallast": "Ballast", "dx.lAxis": "Alignment", "dx.lPrj": "Project and site", "dx.lBearers": "Bearers", "dx.lToRails": "Turnout rails", "dx.lBlades": "Blades and check rails",
     "ifc.site": "Site", "ifc.railway": "Railway track", "ifc.track": "Track", "ifc.railL": "Left rail", "ifc.railR": "Right rail", "ifc.sleeper": "Sleeper", "ifc.ballast": "Ballast", "ifc.crib": "Crib",
+    "ifc.turnout": "Turnout", "ifc.bearer": "Bearer", "ifc.bladeS": "Straight blade", "ifc.bladeC": "Curved blade", "ifc.check": "Check rail", "ifc.toBallast": "Ballast between bearers", "ifc.plainF": "F sleeper",
     "ifc.steel": "Steel", "ifc.concrete": "Prestressed concrete", "ifc.stone": "Crushed stone", "ifc.offset": "Offset from the received alignment", "ifc.left": "L", "ifc.right": "R",
     "ps.title": "Psets", "ps.preview": "In the IFC, at {p}", "ps.yes": "yes", "ps.no": "no",
     "ps.help": "Which Property Sets to write on the IFC objects (track, rails, sleepers, ballast) and where each property comes from: a permanent-way field or a fixed value. The template is saved with the project and exported to .json for reuse. Below, the Psets at the chosen point of the active track.",
@@ -856,7 +874,8 @@ const I18N = {
     "ps.noEmpty": "A property needs a name.", "ps.imported": "Pset template from {f}: {n} Psets.", "ps.badFile": "{f} is not a Pset template (.json exported from here, from Railway OCS or from Profile Sweep).",
     "pw.noName": "Pset without a name: not written.", "pw.stdPrefix": "Pset_ and Qto_ names belong to the buildingSMART standard sets: use another prefix for your own Pset.", "pw.noKinds": "It applies to no object.",
     "pw.dupSet": "Another Pset with the same name on the same objects.", "pw.dupProp": "Property with the same name as another.", "pw.noKey": "Choose the field.", "pw.badConst": "The fixed value is not of the chosen IFC type.",
-    "pk.project": "Project", "pk.site": "Site", "pk.track": "Track", "pk.rail": "Rail", "pk.sleeper": "Sleeper", "pk.ballast": "Ballast",
+    "pk.project": "Project", "pk.site": "Site", "pk.track": "Track", "pk.rail": "Rail", "pk.sleeper": "Sleeper", "pk.ballast": "Ballast", "pk.turnout": "Turnout", "pk.bearer": "Bearer",
+    "pf.turnout": "Turnout", "pf.toType": "Turnout type", "pf.fs": "RFI drawing", "pf.toSide": "Hand", "pf.branch": "Diverging track", "pf.nBear": "Bearers", "pf.bNum": "Layout number", "pf.com": "Crossover track spacing",
     "pf.prj": "Project", "pf.nTr": "Tracks", "pf.track": "Track", "pf.part": "Section", "pf.from": "Start chainage", "pf.to": "End chainage", "pf.length": "Length", "pf.side": "Side", "pf.rail": "Rail", "pf.kgm": "Mass per metre (kg/m)", "pf.kg": "Mass (kg)", "pf.railKg": "Rail mass (kg)", "pf.tilt": "Inclination",
     "pf.sleeper": "Sleeper", "pf.pitch": "Spacing", "pf.num": "Number", "pf.sta": "Chainage", "pf.E": "Easting", "pf.N": "Northing", "pf.zBase": "Base level", "pf.cant": "Cant", "pf.volC": "Concrete volume", "pf.nSl": "Sleepers",
     "pf.vol": "Ballast volume", "pf.volBed": "Bed volume", "pf.volCrib": "Crib volume", "pf.bottom": "Bottom", "pf.crest": "Crest from the rail gauge face", "pf.crestH": "Crest above the sleeper", "pf.slope": "Side slope", "pf.depth": "Bottom below track level", "pf.form": "Bottom cross-fall", "pf.sub": "Sub-ballast",
@@ -927,13 +946,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
 import * as IO from "../railway-ocs/ocs-io.js?v=0.24.0";
-import * as TK from "./track-io.js?v=0.5.2";
-import * as CAT from "./track-catalog.js?v=0.5.2";
-import * as TC from "./track-core.js?v=0.5.2";
-import * as DS from "./track-design.js?v=0.5.2";
+import * as TK from "./track-io.js?v=0.6.4";
+import * as CAT from "./track-catalog.js?v=0.6.4";
+import * as TC from "./track-core.js?v=0.6.4";
+import * as DS from "./track-design.js?v=0.6.4";
+import * as TO from "./track-turnouts.js?v=0.6.4";
+import * as SW from "./track-switch.js?v=0.6.4";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 
-const TOOL_VERSION = "0.5.2";
+const TOOL_VERSION = "0.6.4";
 const $ = (id) => document.getElementById(id);
 let LANG = "it";
 function tr(k, vars) {
@@ -977,6 +998,7 @@ const S = {
   view: { step: 1 }, fast: false, plan: false,
   podOff: false, pvOff: false, treeOff: false, closed: {}, treeOpen: {}, treeW: null, podW: null,
   pset: null,                                           // modello dei Pset (F3, tools/common/pset-core.js); null = di partenza
+  turnouts: [], toSeq: 1, toSel: null,                  // deviatoi posati (F5, track-switch.js): { id, key, side, main, u, dir, branch, auto }; toSel = quello scelto (non si salva)
   lastSave: null, saveOk: true,
 };
 const FAST_STEP = 10;
@@ -1007,13 +1029,17 @@ function armWallAt() {
 }
 function armData(t) {
   const step = stepNow(), arm = armOf(t), scAt = armScAt(), wallAt = armWallAt();
-  const key = [ARMC.rev, ARMC.scRev, ARMC.wRev, step, S.tracks.map((x) => x.id).join(","), JSON.stringify(arm)].join("|");
+  const key = [ARMC.rev, ARMC.scRev, ARMC.wRev, step, S.tracks.map((x) => x.id).join(","), JSON.stringify(arm), toArmKey(), toCapKey()].join("|");
   const old = ARMC.per.get(t.id);
   if (old && old.key === key) return old;
   const T = derivedOf(t).T, others = S.tracks.filter((x) => x !== t).map(ixOf);
   const nbFn = (us) => TC.neighborsAlong(T, us, others);
-  const ss = TC.sleeperStations(T, arm), sleepers = new Map(), cribs = new Map();
-  const rails = TC.railSolids(T, arm, step, 0.003), bal = TC.ballastSolids(T, arm, step, nbFn, scAt, ss, { wallAt });
+  const { skip, clip, spans } = toArmOf(t);                // deviatoi (F5): traverse sotto i traversoni, rotaie e aghi
+  const ss = TC.sleeperStations(T, arm, skip), sleepers = new Map(), cribs = new Map();
+  // rotaie dentro i deviatoi (dal G.E. ai giunti d'uscita) a parte, una lista per deviatoio, per colorarle (0.6.2)
+  const sp = spans.length ? TC.splitRanges(T.H.length, clip, spans.map((s) => s.u)) : null;
+  const rails = TC.railSolids(T, arm, step, 0.003, sp ? sp.out : clip), bal = TC.ballastSolids(T, arm, step, nbFn, scAt, ss, { wallAt, capAt: toCap() });
+  const toRails = sp ? spans.map((s, i) => ({ id: s.id, rails: TC.railSolids(T, arm, step, 0.003, sp.in[i]) })) : [];
   for (const s of ss) { const p = TC.sleeperPose(T, s.u, TC.armAt(arm, s.u)); if (!sleepers.has(s.type)) sleepers.set(s.type, []); sleepers.get(s.type).push(p); }
   // intaso fra le traverse (il letto del ballast si ferma sotto le traverse): un blocco per intervallo, per tipo e passo
   let vCrib = 0;
@@ -1025,7 +1051,7 @@ function armData(t) {
   }
   const vol = bal.reduce((a, b) => a + TC.meshVolume(b.pos, b.idx), 0) + vCrib;
   const scUsed = !!scAt && (arm.bottom === "sc" || (arm.rows || []).some((r) => r.bottom === "sc"));
-  const d = { key, rails, bal, sleepers, cribs, us: ss.map((s) => s.u), types: ss.map((s) => s.type), stats: { n: ss.length, vol, len: 2 * T.H.length }, scUsed };
+  const d = { key, rails, toRails, bal, sleepers, cribs, us: ss.map((s) => s.u), types: ss.map((s) => s.type), stats: { n: ss.length, vol, len: 2 * T.H.length }, scUsed, skip, clip, spans };
   ARMC.per.set(t.id, d);
   return d;
 }
@@ -1105,6 +1131,8 @@ async function openFiles(list) {
   setActive(S.tracks.indexOf(first));                      // il primo asse aperto (il binario principale prima dei tronchini)
   S.pt = null;
   refreshAll(); pvFit(); frameAll(); scheduleSave();
+  const nP = toProposals().length;                        // deviatoi (F5): li propone il pannello, l'utente li aggiunge
+  if (nP) setTimeout(() => toast(tr("t.toFound", { n: nP })), 3500);
 }
 function pickFiles() { $("fileIn").click(); }
 $("fileIn").addEventListener("change", (e) => { const l = e.target.files; if (l && l.length) openFiles(l); e.target.value = ""; });
@@ -1541,7 +1569,9 @@ function themeColors() {
   mats.steel.color.set(light ? 0xb4bac0 : 0xc3c9ce);
   mats.sleeper = mats.sleeper || new THREE.MeshLambertMaterial();
   mats.sleeper.color.set(light ? 0xeeeae0 : 0xd9d4c8);
-  mats.ballast = mats.ballast || new THREE.MeshLambertMaterial();
+  // il ballast un passo indietro nella profondità (0.6.2): fra i traversoni sta 5 mm sotto la loro faccia, e da lontano
+  // (o in pianta) la profondità non distingue 5 mm — i traversoni sparivano sotto il ballast (prova dell'utente)
+  mats.ballast = mats.ballast || new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   mats.ballast.color.set(light ? 0x7c7062 : 0x564e45);
   mats.mark = mats.mark || new THREE.MeshBasicMaterial();
   mats.mark.color.set(light ? 0x2f6fbf : 0x5b9be0);
@@ -1560,6 +1590,31 @@ function themeColors() {
   mats.piSel.color.set(light ? 0xd2401e : 0xff7a45);
   mats.drawPoly = mats.drawPoly || new THREE.LineDashedMaterial({ dashSize: 6, gapSize: 4, depthTest: false, transparent: true });
   mats.drawPoly.color.set(light ? 0xd2401e : 0xff7a45);
+  // deviatoi (F5): assi RFI, contorni dei traversoni e punti notevoli in ambra; quello scelto in arancione, sopra a tutto
+  mats.turn = mats.turn || new THREE.LineBasicMaterial();
+  mats.turn.color.set(light ? 0xa86a00 : 0xf0b43c);
+  mats.turnSel = mats.turnSel || new THREE.LineBasicMaterial({ depthTest: false, transparent: true });
+  mats.turnSel.color.set(light ? 0xd2401e : 0xff7a45);
+  mats.turnDot = mats.turnDot || new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, depthTest: false, transparent: true });
+  mats.turnDot.color.set(light ? 0xa86a00 : 0xf0b43c);
+  // deviatoi in un altro colore, perché si trovino (0.6.2, prove dell'utente: «l'ago non lo vedo», «farei tutti gli
+  // scambi di un altro colore»): le rotaie dal G.E. ai giunti d'uscita in acciaio ambrato, aghi e controrotaie in rame,
+  // così accostati alle rotaie si distinguono; nel deviatoio scelto arancione e rosso
+  mats.turnSteel = mats.turnSteel || new THREE.MeshLambertMaterial();
+  mats.turnSteel.color.set(light ? 0xc9a464 : 0xd9b676);
+  mats.turnSteelSel = mats.turnSteelSel || new THREE.MeshLambertMaterial();
+  mats.turnSteelSel.color.set(light ? 0xe06a32 : 0xff8a55);
+  mats.turnPart = mats.turnPart || new THREE.MeshLambertMaterial();
+  mats.turnPart.color.set(light ? 0xa0522d : 0xc8703c);
+  mats.turnPartSel = mats.turnPartSel || new THREE.MeshLambertMaterial();
+  mats.turnPartSel.color.set(light ? 0xa82a1a : 0xff5a40);
+  // traversoni e traverse «F» del deviatoio (prova dell'utente: «le traverse dello scambio non ti piacciono da
+  // colorare?»): calcestruzzo velato d'ambra, chiaro perché le rotaie ambrate sopra restino leggibili; nel deviatoio
+  // scelto velato d'arancione
+  mats.turnBearer = mats.turnBearer || new THREE.MeshLambertMaterial();
+  mats.turnBearer.color.set(light ? 0xead6a4 : 0xc9b07a);
+  mats.turnBearerSel = mats.turnBearerSel || new THREE.MeshLambertMaterial();
+  mats.turnBearerSel.color.set(light ? 0xf2bf9a : 0xe0a07a);
   // IFC di contesto: colori dell'IFC, velati perché non coprano i binari; il supercompattato scelto in arancione sopra
   mats.ctx = mats.ctx || new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false });
   mats.ctxGlass = mats.ctxGlass || new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
@@ -1639,6 +1694,7 @@ function buildScene() {
       G.group.add(tag(new THREE.Points(g, t === A ? mats.piDot : mats.piDotOther), K + ":rails"));
     }
   }
+  addTurnouts(tag);                                     // deviatoi (F5)
   placeCtx();
   if (CUT.mode) cutLater();
   G.marker = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mats.mark);
@@ -1683,6 +1739,19 @@ function addArm(t, K, tag) {
     return new THREE.Mesh(g, mat);
   };
   if (shown(K + ":rail3d")) for (const r of d.rails) G.group.add(tag(solid(r, mats.steel, false), K + ":rail3d"));
+  // rotaie dei deviatoi (0.6.2): in acciaio ambrato, quelle del deviatoio scelto in arancione
+  if (shown(K + ":rail3d")) for (const o of d.toRails) {
+    const mat = o.id === S.toSel ? mats.turnSteelSel : mats.turnSteel;
+    for (const r of o.rails) G.group.add(tag(solid(r, mat, false), K + ":rail3d"));
+  }
+  // aghi e controrotaie dei deviatoi (0.6.2) stanno con le rotaie del loro binario, che lasciano posto agli aghi: l'ago
+  // dritto e una controrotaia col corretto, l'ago curvo e l'altra col deviato (un binario spento non lascia un buco
+  // senza ago nell'altro); in rame, quelli del deviatoio scelto in rosso
+  if (shown(K + ":rail3d")) for (const x of S.turnouts) {
+    if (x.main !== t.id && x.branch !== t.id) continue;
+    const mat = x.id === S.toSel ? mats.turnPartSel : mats.turnPart;
+    for (const b of toBlades(x) || []) if ((b.T === "main" ? x.main : x.branch) === t.id) G.group.add(tag(solid(b, mat, false), K + ":rail3d"));
+  }
   if (shown(K + ":ballast")) {
     for (const b of d.bal) G.group.add(tag(solid(b, mats.ballast, true), K + ":ballast"));
     for (const c of d.cribs.values()) G.group.add(tag(instanced(cribGeo(c.type, c.G), mats.ballast, c.poses), K + ":ballast"));
@@ -1884,7 +1953,7 @@ addEventListener("pointercancel", () => { downAt = null; }, { capture: true });
    superficie del supercompattato. La geometria letta (elementi, profili, polilinee) non si modifica mai sul
    posto: lo stato tiene i binari per riferimento e copia solo i campi che cambiano */
 const UNDO = [], REDO = [];
-const docState = () => ({ active: A ? A.id : null, sc: S.sc, walls: S.walls, pset: JSON.stringify(S.pset),
+const docState = () => ({ active: A ? A.id : null, sc: S.sc, walls: S.walls, pset: JSON.stringify(S.pset), turnouts: JSON.stringify(S.turnouts),
   tracks: S.tracks.map((t) => ({ t, name: t.name, nameUser: t.nameUser, prof: t.prof, off: JSON.stringify(t.off), arm: JSON.stringify(armOf(t)) })) });
 function pushUndo(st = docState()) { UNDO.push(st); if (UNDO.length > 100) UNDO.shift(); REDO.length = 0; }
 function applyDocState(o) {
@@ -1894,6 +1963,7 @@ function applyDocState(o) {
   if (o.sc !== undefined) S.sc = o.sc;                  // le superfici non si toccano mai sul posto: basta il riferimento
   if (o.walls !== undefined) S.walls = o.walls;         // i muri neanche
   if (o.pset !== undefined) S.pset = JSON.parse(o.pset);
+  if (o.turnouts !== undefined) { S.turnouts = JSON.parse(o.turnouts); if (!S.turnouts.some((x) => x.id === S.toSel)) S.toSel = null; }
   DT.clear();
   const i = S.tracks.findIndex((t) => t.id === o.active);
   setActive(i >= 0 ? i : 0);
@@ -2130,6 +2200,11 @@ function tick() {
     const dist = camera.position.distanceTo(controls.target);
     camera.near = Math.max(0.05, dist / 5000); camera.far = dist * 50 + 10000;
     camera.updateProjectionMatrix();
+  } else {
+    // pianta (0.6.2): profondità da 2 km sopra la scena a 2 km sotto (la camera sta 1 km sopra, il bersaglio sul fondo
+    // della scena); con ±1000 km la risoluzione era di 12 cm e i traversoni sparivano nel ballast 5 mm sotto
+    const far = camP.position.z - ctlP.target.z + 2000;
+    if (camP.near !== -1000 || camP.far !== far) { camP.near = -1000; camP.far = far; camP.updateProjectionMatrix(); }
   }
   if (G.marker && G.marker.visible) markerScale();
   renderView();
@@ -3183,7 +3258,7 @@ function lxDialog() {
 /* =========================================================================
    Pannello
    ========================================================================= */
-function renderPod() { renderWork(); renderTrack(); renderDesign(); renderArm(); renderSc(); renderOffset(); renderPoint(); renderPset(); renderViewSec(); applyClosed(); }
+function renderPod() { renderWork(); renderTrack(); renderDesign(); renderArm(); renderTurnouts(); renderSc(); renderOffset(); renderPoint(); renderPset(); renderViewSec(); applyClosed(); }
 /* Armamento del binario attivo (F2): rotaia, traversa, passo, fondo del ballast e sezione tipo valgono per tutto il
    binario; i tratti (da/a) cambiano traversa, passo e fondo. Tutto nell'annulla (docState: arm) */
 function renderArm() {
@@ -3280,6 +3355,292 @@ function renderArm() {
     arm.rows.push({ u0: Math.max(0, c - 50), u1: Math.min(A.length, c + 50) });
     done();
   });
+}
+/* =========================================================================
+   Deviatoi (F5, 0.6.0): S.turnouts = deviatoi posati sui binari (track-switch.js, geometria RFI in
+   track-turnouts.js). Il riconoscimento propone quelli dove un binario si stacca da un altro col deviato di un tipo
+   del catalogo; entrano nel progetto solo quando l'utente li aggiunge. Tutto nell'annulla (docState: turnouts)
+   ========================================================================= */
+const TOC = { key: "", list: [] };
+function toProposals() {
+  const key = ARMC.rev + "|" + S.tracks.map((t) => t.id).join(",");
+  if (TOC.key !== key) {
+    TOC.key = key;
+    try { TOC.list = SW.findTurnouts(S.tracks.map((t) => ({ id: t.id, T: derivedOf(t).T, ix: ixOf(t) }))); }
+    catch (e) { console.warn("deviatoi:", e); TOC.list = []; }
+  }
+  return TOC.list.filter((p) => !S.turnouts.some((x) => SW.sameTurnout(x, p)));
+}
+const toName = (x) => `${x.key} ${x.side}`;
+/* posa del deviatoio sul suo corretto e scarti: corretto non in rettifilo, deviato del binario lontano dal deviato RFI */
+function toCheck(x) {
+  const m = trackById(x.main);
+  if (!m) return null;
+  const T = derivedOf(m).T, lay = SW.turnoutLayout(T, x);
+  if (!lay) return null;
+  const b = x.branch != null ? trackById(x.branch) : null, dev = b ? SW.branchDeviation(T, x, ixOf(b)) : null;
+  const mate = lay.g.com ? toMateOf(x, T) : null;
+  return { m, T, lay, b, dev, mate, bad: !lay.inside || Math.abs(lay.mainOff) > 0.005 || (dev && dev.max > 0.01) || (mate && !mate.y) };
+}
+/* comunicazioni (0.6.3): l'altro deviatoio di una metà posata (y), o dove andrebbe (pose) e su che binario (ok: entro
+   5 cm; near: il binario parallelo più vicino entro 1 m) */
+function toMateOf(x, T) {
+  const y = S.turnouts.find((o) => o !== x && trackById(o.main) && SW.isMate(T, x, derivedOf(trackById(o.main)).T, o));
+  if (y) return { y };
+  const pose = SW.comMatePose(T, x);
+  return pose ? { pose, ...SW.findMateTrack(S.tracks.map((t) => ({ id: t.id, T: derivedOf(t).T, ix: ixOf(t) })), pose) } : {};
+}
+/* armamento dei deviatoi (tappa 3): le zone dei traversoni tolgono le traverse dei binari che ci passano sotto
+   (corretto e deviato); i solidi (traversoni, traverse «F», ballast fra i traversoni) in cache finché non cambiano
+   binari e deviatoi. Aghi (0.6.2): dove c'è il deviato che parte dal G.E., le rotaie lasciano il posto agli aghi
+   (clip); spans = i tratti dei deviatoi (dal G.E. ai giunti d'uscita), per colorarne le rotaie e, nell'IFC e nel DXF
+   (0.6.4), per darle al deviatoio */
+const toArmKey = () => JSON.stringify(S.turnouts.map((x) => [x.key, x.side, x.main, x.u, x.dir, x.branch]));
+const TOZ = { key: "", list: [], solids: new Map(), cuts: new Map(), blades: new Map(), spans: new Map() };
+function toZones() {
+  const key = ARMC.rev + "|" + toArmKey();
+  if (TOZ.key !== key) {
+    TOZ.key = key; TOZ.solids = new Map(); TOZ.cuts = new Map(); TOZ.blades = new Map(); TOZ.spans = new Map();
+    TOZ.list = S.turnouts.map((x) => { const m = trackById(x.main); return m ? SW.bearerZone(derivedOf(m).T, x) : null; }).filter(Boolean);
+  }
+  return TOZ.list;
+}
+/* dove stanno gli aghi del deviatoio sui due binari (SW.turnoutCuts), null senza deviato che parte dal G.E. */
+function toCuts(x) {
+  toZones();
+  if (!TOZ.cuts.has(x.id)) {
+    const m = trackById(x.main), b = x.branch != null ? trackById(x.branch) : null;
+    TOZ.cuts.set(x.id, m && b ? SW.turnoutCuts(derivedOf(m).T, x, derivedOf(b).T, ixOf(b)) : null);
+  }
+  return TOZ.cuts.get(x.id);
+}
+/* i solidi degli aghi e delle controrotaie (ognuno col binario, "main" o "branch", in T), col tipo di rotaia di ognuno
+   dei due binari (le regole dell'armamento non toccano ARMC.rev: il tipo sta nella chiave) */
+function toBlades(x) {
+  const c = toCuts(x);
+  if (!c) return null;
+  const m = trackById(x.main), b = trackById(x.branch), Tm = derivedOf(m).T, Tb = derivedOf(b).T;
+  const rails = { main: TC.armAt(armOf(m), c.straight.u0).rail, branch: TC.armAt(armOf(b), c.curved.u0).rail }, k = x.id + "|" + rails.main + "|" + rails.branch;
+  if (!TOZ.blades.has(k)) TOZ.blades.set(k, [...SW.bladeSolids(Tm, Tb, c, rails, 0.25, 0.003), ...SW.checkSolids(Tm, Tb, c)]);
+  return TOZ.blades.get(k);
+}
+/* dove sta il deviatoio sui due binari (SW.turnoutSpans: dal G.E. ai giunti d'uscita), per colorarne le rotaie (0.6.2) */
+function toSpans(x) {
+  toZones();
+  if (!TOZ.spans.has(x.id)) {
+    const m = trackById(x.main), b = x.branch != null ? trackById(x.branch) : null;
+    TOZ.spans.set(x.id, m ? SW.turnoutSpans(derivedOf(m).T, x, b && derivedOf(b).T, b && ixOf(b)) : null);
+  }
+  return TOZ.spans.get(x.id);
+}
+/* tetto del ballast dei binari sotto i deviatoi (SW.ballastCap, 0.6.2): il ballast di un binario non sale sopra il ballast
+   fra i traversoni, che sta nel piano del corretto; dipende dalle regole dell'armamento dei corretti (toCapKey) */
+const toCapKey = () => JSON.stringify(S.turnouts.map((x) => { const m = trackById(x.main), c = m ? TC.armAt(armOf(m), x.u) : null; return c && [c.rail, c.sleeper]; }));
+function toCap() {
+  if (!S.turnouts.length) return null;
+  return SW.ballastCap(S.turnouts.map((x) => { const m = trackById(x.main); return m ? toSolids(x, derivedOf(m).T, TC.armAt(armOf(m), x.u)) : null; }));
+}
+function toArmOf(t) {
+  if (!S.turnouts.length) return { skip: null, clip: null, spans: [] };
+  const T = derivedOf(t).T, gaps = { left: [], right: [] }, spans = [];
+  for (const x of S.turnouts) {
+    if (x.main !== t.id && x.branch !== t.id) continue;
+    const c = toCuts(x), sp = toSpans(x);
+    if (sp && x.main === t.id) spans.push({ id: x.id, u: sp.main });
+    if (sp && sp.branch && x.branch === t.id) spans.push({ id: x.id, u: sp.branch });
+    if (!c) continue;
+    if (x.main === t.id) gaps[c.main.side].push(c.main.gap);
+    if (x.branch === t.id) gaps[c.branch.side].push(c.branch.gap);
+  }
+  return { skip: SW.sleeperSkip(T, toZones()), clip: TC.keepRanges(T.H.length, gaps), spans };
+}
+function toSolids(x, T, cfg) {
+  toZones();
+  const k = JSON.stringify([x.id, x.key, x.side, x.main, x.u, x.dir, cfg.rail, cfg.sleeper]);
+  if (!TOZ.solids.has(k)) TOZ.solids.set(k, SW.turnoutSolids(T, x, cfg));
+  return TOZ.solids.get(k);
+}
+function toAfter() { buildScene(); renderTurnouts(); renderTree(); scheduleSave(); }
+function toSelect(id, zoom = false) {
+  S.toSel = S.toSel === id && !zoom ? null : id;
+  if (S.closed.to) { S.closed.to = false; applyClosed(); saveUi(); }
+  buildScene(); renderTurnouts(); renderTree();
+  if (zoom && S.toSel != null) frameKey("to:" + id);
+}
+function toAdd(list) {
+  if (!list.length) return;
+  pushUndo();
+  for (const p of list) S.turnouts.push({ id: S.toSeq++, key: p.key, side: p.side, main: p.main, u: p.u, dir: p.dir, branch: p.branch ?? null, auto: !!p.auto });
+  S.toSel = S.turnouts[S.turnouts.length - 1].id;
+  toAfter();
+}
+function renderTurnouts() {
+  const b = $("toBody"), P = S.tracks.length ? toProposals() : [];
+  $("toCnt").textContent = S.turnouts.length || P.length ? String(S.turnouts.length) + (P.length ? " +" + P.length : "") : "";
+  if (!S.tracks.length) { b.innerHTML = `<p class="empty">${esc(tr("tk.none"))}</p>`; return; }
+  let h = "";
+  if (P.length) {                                       // proposte del riconoscimento
+    h += `<p class="note">${esc(tr("to.found", { n: P.length }))}</p><div class="ttab">`;
+    P.forEach((p, i) => {
+      const m = trackById(p.main), br = trackById(p.branch);
+      h += `<div class="tr"><span><b>${esc(toName(p))}</b>${p.pair != null ? ` · ${esc(tr("to.pair"))}` : ""}</span><button class="btn-sm" data-toadd="${i}">${esc(tr("to.add"))}</button>`
+        + `<span class="m">${esc(tr("to.on", { m: m.name, s: prog(m.s0 + p.u), b: br.name }))}${p.kink * 3600 > 10 ? ` · <span class="w">${esc(tr("to.kink", { a: ni(p.kink * 3600) }))}</span>` : ""}</span></div>`;
+    });
+    h += `</div><div class="btns"><button class="btn-sm" id="toAddAll">${esc(tr("to.addAll"))}</button></div>`;
+  }
+  if (S.turnouts.length) {
+    h += `<div class="sub">${esc(tr("to.placed"))}</div><div class="ttab">`;
+    for (const x of S.turnouts) {
+      const m = trackById(x.main), c = toCheck(x);
+      h += `<button class="tr${x.id === S.toSel ? " sel" : ""}" data-tosel="${x.id}"><span><b>${esc(toName(x))}</b></span><span>${c && c.bad ? '<span class="w">⚠</span>' : ""}</span>`
+        + `<span class="m">${esc(m ? m.name + " · " + tr("to.geAt", { s: prog(m.s0 + x.u) }) : "—")}</span></button>`;
+    }
+    h += `</div>`;
+  } else if (!P.length) h += `<p class="help">${esc(tr("to.none"))}</p>`;
+  const x = S.turnouts.find((o) => o.id === S.toSel);
+  if (x) h += toDetail(x);
+  h += `<div class="btns"><button class="btn-sm" id="toNew" title="${esc(tr("to.newT"))}">${esc(tr("to.new"))}</button></div><p class="help">${esc(tr("to.help"))}</p>`;
+  b.innerHTML = h;
+  b.querySelectorAll("[data-toadd]").forEach((el) => el.addEventListener("click", () => toAdd([{ ...P[+el.dataset.toadd], auto: true }])));
+  if ($("toAddAll")) $("toAddAll").addEventListener("click", () => toAdd(P.map((p) => ({ ...p, auto: true }))));
+  b.querySelectorAll("[data-tosel]").forEach((el) => el.addEventListener("click", () => toSelect(+el.dataset.tosel)));
+  $("toNew").addEventListener("click", () => {
+    if (!A) { toast(tr("tk.none"), true); return; }
+    toAdd([{ key: "S60E1/400/0.074", side: "DX", main: A.id, u: S.pt != null ? S.pt : A.length / 2, dir: 1, branch: null }]);
+  });
+  if (x) bindToDetail(x);
+}
+/* il deviatoio scelto: tipo, lato, verso, corretto, G.E., deviato; progressive dei punti notevoli e scarti */
+function toDetail(x) {
+  const c = toCheck(x), sel = (id, opts, cur) => `<select id="${id}" class="sel">${opts.map(([v, l]) => opt(v, l, cur)).join("")}</select>`;
+  let h = `<div class="sub">${esc(toName(x))}</div>`;
+  h += `<div class="row"><label for="toKey">${esc(tr("to.type"))}</label>${sel("toKey", TO.TURNOUT_TYPES.map((k) => [k, k.includes(TO.TURNOUTS[k].fs) ? k : `${k} · ${TO.TURNOUTS[k].fs}`]), x.key)}</div>`;
+  h += `<div class="row"><label for="toSide">${esc(tr("to.side"))}</label>${sel("toSide", [["DX", tr("to.dx")], ["SX", tr("to.sx")]], x.side)}</div>`;
+  h += `<div class="row"><label for="toMain">${esc(tr("to.main"))}</label>${sel("toMain", S.tracks.map((t) => [t.id, t.name]), x.main)}</div>`;
+  h += `<div class="row"><label for="toDir">${esc(tr("to.dir"))}</label>${sel("toDir", [["1", tr("to.dirUp")], ["-1", tr("to.dirDown")]], String(x.dir))}</div>`;
+  const m = c ? c.m : trackById(x.main);
+  h += `<div class="row"><label for="toGe">${esc(tr("to.ge"))}</label><input id="toGe" class="txt" value="${esc(m ? prog(m.s0 + x.u) : "")}" spellcheck="false"></div>`;
+  h += `<div class="row"><label for="toBr">${esc(tr("to.branch"))}</label>${sel("toBr", [["", "—"], ...S.tracks.filter((t) => t.id !== x.main).map((t) => [t.id, t.name])], x.branch == null ? "" : x.branch)}</div>`;
+  if (c) {
+    const g = c.lay.g, ps = (u) => prog(c.m.s0 + u);
+    h += kv(tr("to.cg"), esc(ps(c.lay.u.cg))) + kv(tr("to.pmc"), esc(ps(c.lay.u.pmc))) + kv(tr("to.gu"), esc(ps(c.lay.u.gu)));
+    h += kv(tr("to.geom"), esc(tr("to.geomV", { r: nf(g.R, 3), a: nf((g.alpha * 180) / Math.PI, 4), ta: nf(g.a, 3), tb: nf(g.b, 3) })));
+    const nF = TO.TURNOUTS[x.key].bearers.filter((r) => r[0] === "F").length;
+    h += kv(tr("to.bear"), esc(tr("to.bearV", { n: ni(TO.TURNOUTS[x.key].bearers.length - nF), f: ni(nF) })));
+    const bl = g.blades;                                 // aghi (0.6.2): dal tracciato RFI o ricavati dal piano di posa
+    if (bl) {
+      h += kv(tr("to.blade"), esc(tr("to.bladeV", { l: nf(bl.L, 3), pa: nf(bl.curved.pra, 4), pb: nf(bl.straight.pra, 4), ta: nf(bl.curved.ta, 3), tb: nf(bl.straight.ta, 3) })));
+      const hh = { h: nf(bl.h[0] * 1000, 1) }, src = bl.fs ? tr("to.bladeRfi", { fs: bl.fs }) : bl.rule === "ge" ? tr("to.bladeGe", hh) : tr("to.bladeCassa", hh);
+      h += `<p class="note">${esc(src)}</p>`;
+      if (!toCuts(x)) h += `<p class="note">${esc(tr("to.bladeNoBr"))}</p>`;
+    }
+    const ck = g.checks;                                 // controrotaie (0.6.2)
+    if (ck) {
+      h += kv(tr("to.check"), esc(tr("to.checkV", { m: ck.mark, l: nf(ck.L, 3), a: nf(ck.main[0], 3), b: nf(ck.main[1], 3) })));
+      h += `<p class="note">${esc(ck.fs ? tr("to.checkRfi", { fs: ck.fs }) : tr("to.checkDer"))}</p>`;
+    }
+    const cm = g.com;                                    // comunicazione (0.6.3): l'altro deviatoio
+    if (cm) {
+      h += kv(tr("to.com"), esc(tr("to.comV", { i: nf(cm.i, 3), k: cm.kind === "std" ? tr("to.comStd") : cm.role === 1 ? tr("to.comDiag1") : tr("to.comDiag2") })));
+      const mt = c.mate, tk = (o) => trackById(o.main);
+      if (mt.y) h += `<div class="row"><label>${esc(tr("to.comMate"))}</label><button class="btn-sm" data-tosel="${mt.y.id}">${esc(`${toName(mt.y)} · ${tk(mt.y).name} · ${tr("to.geAt", { s: prog(tk(mt.y).s0 + mt.y.u) })}`)}</button></div>`;
+      else if (mt.ok) h += `<p class="note warn">${esc(tr("to.comMiss", { m: tk(mt.ok).name, s: prog(tk(mt.ok).s0 + mt.ok.u) }))}</p><div class="btns"><button class="btn-sm" id="toMateAdd">${esc(tr("to.comAdd"))}</button></div>`;
+      else h += `<p class="note warn">${esc(mt.near ? tr("to.comNear", { i: nf(cm.i, 3), m: tk(mt.near).name, d: nf(Math.abs(mt.near.lat) * 100, 1) }) : tr("to.comNone", { i: nf(cm.i, 3) }))}</p>`;
+    }
+    if (!c.lay.inside) h += `<p class="note warn">${esc(tr("to.out"))}</p>`;
+    if (Math.abs(c.lay.mainOff) > 0.005) h += `<p class="note warn">${esc(tr("to.mainOff", { d: nf(Math.abs(c.lay.mainOff) * 1000, 1), x: nf(c.lay.mainAt, 1) }))}</p>`;
+    if (c.dev) h += c.dev.max > 0.01 ? `<p class="note warn">${esc(tr("to.devBad", { b: c.b.name, d: nf(c.dev.max * 1000, 1), x: nf(c.dev.at, 1) }))}</p>` : kv(tr("to.dev"), esc(tr("to.devV", { d: nf(c.dev.max * 1000, 1) })));
+  }
+  h += `<div class="btns"><button class="btn-sm" id="toZoom">${esc(tr("to.zoom"))}</button><button class="btn-sm" id="toDel">${esc(tr("to.del"))}</button></div>`;
+  return h;
+}
+function bindToDetail(x) {
+  const before = docState(), done = () => { pushUndo(before); toAfter(); };
+  $("toKey").addEventListener("change", (e) => { x.key = e.target.value; done(); });
+  $("toSide").addEventListener("change", (e) => { x.side = e.target.value === "SX" ? "SX" : "DX"; done(); });
+  $("toDir").addEventListener("change", (e) => { x.dir = +e.target.value < 0 ? -1 : 1; done(); });
+  $("toMain").addEventListener("change", (e) => {
+    const t = trackById(+e.target.value);
+    if (!t) return;
+    x.main = t.id; x.u = Math.min(x.u, t.length); if (x.branch === t.id) x.branch = null;
+    done();
+  });
+  $("toGe").addEventListener("change", (e) => {
+    const m = trackById(x.main), v = parseSta(e.target.value);
+    if (!m || !Number.isFinite(v)) { renderTurnouts(); return; }
+    x.u = Math.max(0, Math.min(m.length, v - m.s0)); x.auto = false;
+    done();
+  });
+  $("toBr").addEventListener("change", (e) => { x.branch = e.target.value === "" ? null : +e.target.value; done(); });
+  $("toZoom").addEventListener("click", () => frameKey("to:" + x.id));
+  // l'altro deviatoio della comunicazione (0.6.3): deviato = la comunicazione (std), o la diagonale per la metà 1 posata
+  // dalla metà 2 (FS 9985–9987: la metà 2 sta sulla diagonale, che è il deviato della metà 1)
+  if ($("toMateAdd")) $("toMateAdd").addEventListener("click", () => {
+    const c = toCheck(x), mt = c && c.mate, cm = c && c.lay.g.com;
+    if (!mt || !mt.ok) return;
+    toAdd([{ key: mt.pose.key, side: mt.pose.side, main: mt.ok.main, u: mt.ok.u, dir: mt.ok.dir, branch: cm.kind === "std" ? x.branch : cm.role === 2 ? x.main : null }]);
+  });
+  let armed = false;
+  $("toDel").addEventListener("click", (e) => {
+    if (!armed) { armed = true; e.target.textContent = tr("tr.rmSure"); setTimeout(() => { armed = false; if (e.target.isConnected) e.target.textContent = tr("to.del"); }, 3000); return; }
+    pushUndo(); S.turnouts = S.turnouts.filter((o) => o !== x); S.toSel = null; toAfter();
+  });
+}
+/* deviatoi nella scena: corretto e deviato RFI e punti notevoli (G.E., C.G., PMC, G.U.); con le traverse del corretto
+   accese i traversoni e le traverse «F» solidi, col ballast acceso il ballast fra i traversoni (tappa 3); con le
+   traverse spente il contorno dei traversoni; la faccia attiva degli aghi, con punta e tallone (0.6.2) */
+function solidMesh(s, mat, flat) {
+  const P = new Float32Array(s.pos.length);
+  for (let i = 0; i < P.length; i += 3) { P[i] = s.pos[i] - G.O.x; P[i + 1] = s.pos[i + 1] - G.O.y; P[i + 2] = Zs(s.pos[i + 2]); }
+  let g = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(P, 3));
+  g.setIndex(new THREE.BufferAttribute(s.idx, 1));
+  if (flat) g = g.toNonIndexed();
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+function addTurnouts(tag) {
+  if (!shown("to")) return;
+  for (const x of S.turnouts) {
+    const c = toCheck(x);
+    if (!c || !shown("t" + c.m.id)) continue;
+    const { T, lay } = c, g = lay.g, k = "to:" + x.id, mat = x.id === S.toSel ? mats.turnSel : mats.turn, K = "t" + c.m.id;
+    const zAt = (d) => C.trackFrame(T, Math.max(0, Math.min(T.H.length, SW.mainU(x, d)))).z;
+    const P3 = (E, N, z) => [E - G.O.x, N - G.O.y, Zs(z) + 0.02];
+    tag(line([...P3(...lay.ge, zAt(0)), ...P3(...lay.guS, zAt(g.len))], mat), k);
+    const dv = [];
+    lay.dev.forEach(([E, N], i) => dv.push(...P3(E, N, zAt(Math.min(i * 0.5, g.len)))));
+    tag(line(dv, mat), k);
+    const so = toSolids(x, T, TC.armAt(armOf(c.m), x.u));
+    if (so && shown(K + ":sleepers")) {                  // traversoni e traverse «F» del piano di posa
+      const mb = x.id === S.toSel ? mats.turnBearerSel : mats.turnBearer;
+      G.group.add(tag(solidMesh(so.bearers, mb, true), k));
+      if (so.plain.length) G.group.add(tag(instanced(sleeperGeo("RFI230"), mb, so.plain), k));
+    } else {                                              // traversoni: il contorno all'altezza della faccia superiore
+      const segs = [];
+      for (const r of SW.bearersWorld(T, x)) {
+        if (r.plain) continue;
+        const dx = r.p2[0] - r.p1[0], dy = r.p2[1] - r.p1[1], l = Math.hypot(dx, dy), nx = (-dy / l) * r.w / 2, ny = (dx / l) * r.w / 2, z = r.z - TO.BEARER.top;
+        const q = [[r.p1[0] + nx, r.p1[1] + ny], [r.p2[0] + nx, r.p2[1] + ny], [r.p2[0] - nx, r.p2[1] - ny], [r.p1[0] - nx, r.p1[1] - ny]];
+        for (let i = 0; i < 4; i++) segs.push(...P3(q[i][0], q[i][1], z), ...P3(q[(i + 1) % 4][0], q[(i + 1) % 4][1], z));
+      }
+      const sg = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(segs, 3));
+      G.group.add(tag(new THREE.LineSegments(sg, mat), k));
+    }
+    if (so && so.slab && shown(K + ":ballast")) G.group.add(tag(solidMesh(so.slab, mats.ballast, true), k));
+    const pts = [[lay.ge, 0], [lay.cg, g.a], [lay.pmc, g.pmc], [lay.guS, g.len], [lay.guD, g.len]].flatMap(([p, d]) => P3(p[0], p[1], zAt(d)));
+    // gli aghi (0.6.2; i solidi stanno con le rotaie dei binari): la faccia attiva dalla punta al tallone, e punta e
+    // tallone fra i punti notevoli, così si trovano a ogni scala (in pianta un ago è largo 7 cm)
+    const cu = toCuts(x);
+    if (cu) for (const w of ["straight", "curved"]) {
+      const b = cu[w], Tw = w === "straight" ? T : derivedOf(trackById(x.branch)).T, s = b.side === "left" ? 1 : -1, pl = [];
+      const n = Math.max(2, Math.ceil(Math.abs(b.u1 - b.u0) / 0.5) + 1);
+      for (let i = 0; i < n; i++) { const f = C.trackFrame(Tw, b.u0 + ((b.u1 - b.u0) * i) / (n - 1)); pl.push(...P3(f.x + s * TC.GAUGE_HALF * f.nx, f.y + s * TC.GAUGE_HALF * f.ny, f.z)); }
+      tag(line(pl, mat), k);
+      pts.push(...pl.slice(0, 3), ...pl.slice(-3));
+    }
+    const pg = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    G.group.add(tag(new THREE.Points(pg, mats.turnDot), k));
+  }
 }
 function renderWork() {
   const el = $("podWork");
@@ -3848,6 +4209,7 @@ const ICON = {
   ctxc: SVG('<rect x="3" y="3" width="8" height="8" rx="1.5" fill="var(--muted)" fill-opacity=".45"/>'),
   sc: SVG('<path d="M1 8l6-2.5L13 8v2.5H1z" fill="var(--hl)" fill-opacity=".9"/><path d="M1 12.5h12" stroke="var(--muted)" stroke-width="1"/>'),
   scf: SVG('<path d="M1 9.5l6-2.5 6 2.5" fill="none" stroke="var(--hl)" stroke-width="1.7" stroke-linejoin="round"/>'),
+  turnout: SVG('<path d="M1 10.5h12M1 10.5c5 0 8-2 12-6.5" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-linecap="round"/>'),
 };
 const BTN = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
 const EYE = BTN('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
@@ -3888,6 +4250,10 @@ function renderTree() {
   const wOn = shown("walls"), wOpen = isOpen("walls", true), nW = S.walls.reduce((a, e) => a + e.ids.length, 0);
   row({ key: "walls", d: 0, kind: "sc", label: tr("tr.walls"), meta: nW ? tr("tr.els", { n: ni(nW) }) : "—", eye: S.walls.length ? wOn : undefined, off: S.walls.length > 0 && !wOn, group: S.walls.length > 0, open: wOpen, add: tr("wl.pick") });
   if (wOpen) S.walls.forEach((e, i) => row({ key: "walls:" + i, d: 1, kind: "scf", label: e.file, title: e.file, meta: tr("tr.els", { n: ni(e.ids.length) }), dim: !wOn, rm: true }));
+  // deviatoi (F5): quelli posati, e quanti ne propone il riconoscimento
+  const toOn = shown("to"), toOpen = isOpen("to", true), nP = S.tracks.length ? toProposals().length : 0, nT = S.turnouts.length;
+  row({ key: "to", d: 0, kind: "turnout", label: tr("tr.to"), meta: (nT ? ni(nT) : nP ? "" : "—") + (nP ? (nT ? " · " : "") + tr("tr.toNew", { n: nP }) : ""), eye: nT ? toOn : undefined, off: nT > 0 && !toOn, group: nT > 0, open: toOpen });
+  if (toOpen) for (const x of S.turnouts) { const m = trackById(x.main); row({ key: "to:" + x.id, d: 1, kind: "turnout", label: toName(x), meta: m ? m.name : "—", dim: !toOn, rm: true, act: x.id === S.toSel }); }
   // binari
   if (!S.tracks.length) rows.push(`<p class="tree-empty">${esc(tr("tr.empty"))}</p>`);
   for (const t of S.tracks) {
@@ -3913,6 +4279,7 @@ function treeRemove(k) {
     pushUndo();
     const i = S.tracks.findIndex((t) => t.id === id);
     if (i >= 0) { S.tracks.splice(i, 1); DT.delete(id); for (const h of Object.keys(S.hidden)) if (h === k || h.startsWith(k + ":")) delete S.hidden[h]; }
+    S.turnouts = S.turnouts.filter((x) => x.main !== id).map((x) => (x.branch === id ? { ...x, branch: null } : x));
     setActive(Math.min(S.active, S.tracks.length - 1));
     S.pt = null; refreshAll(); pvFit(); scheduleSave();
   } else if (k.startsWith("ctx:")) {
@@ -3923,7 +4290,8 @@ function treeRemove(k) {
     if (S.scCand && S.scCand.file === name) S.scCand = null;
     if (!S.ctx.length && S.scPick) setScPick(false);
     buildCtxMeshes(); placeCtx(); renderSc(); renderTree();
-  } else if (k.startsWith("sc:")) { pushUndo(); S.sc = S.sc.filter((_, j) => j !== +k.slice(3)); afterSc(); }
+  } else if (k.startsWith("to:")) { pushUndo(); S.turnouts = S.turnouts.filter((x) => "to:" + x.id !== k); toAfter(); }
+  else if (k.startsWith("sc:")) { pushUndo(); S.sc = S.sc.filter((_, j) => j !== +k.slice(3)); afterSc(); }
   else if (k.startsWith("walls:")) { pushUndo(); S.walls = S.walls.filter((_, j) => j !== +k.slice(6)); afterSc(); }
 }
 /* doppio clic sul nome del binario: lo rinomina sul posto (Invio conferma, Esc lascia) */
@@ -3951,6 +4319,7 @@ $("treeScroll").addEventListener("click", (e) => {
   if (b && b.dataset.add != null) { if (b.dataset.add === "ctx") $("ctxIn").click(); else setScPick(true, b.dataset.add === "walls"); return; }
   if (e.target.tagName === "INPUT") return;
   const k = n.dataset.key;
+  if (k.startsWith("to:")) { toSelect(+k.slice(3), true); return; }
   const m = /^t(\d+)/.exec(k);
   if (m) {
     const i = S.tracks.findIndex((t) => t.id === +m[1]);
@@ -3967,7 +4336,7 @@ $("trNew").addEventListener("click", () => {
   armedNew = false; b.classList.remove("armed"); b.textContent = tr("tr.new");
   pushUndo();                                           // anche «Nuovo progetto» si annulla (Ctrl+Z)
   S.tracks = []; DT.clear(); S.hidden = {}; S.pt = null; S.name = ""; setActive(-1);
-  S.sc = []; S.walls = []; S.ctx = []; S.scCand = null; S.pset = null; if (S.scPick) setScPick(false); buildCtxMeshes();
+  S.sc = []; S.walls = []; S.ctx = []; S.scCand = null; S.pset = null; S.turnouts = []; S.toSel = null; if (S.scPick) setScPick(false); buildCtxMeshes();
   refreshAll(); scheduleSave(); openSheet();
 });
 function refreshStats() {
@@ -3986,10 +4355,12 @@ function refreshAll() { renderPod(); renderTree(); refreshStats(); buildScene();
 const IFCT = { label: "IfcLabel", text: "IfcText", identifier: "IfcIdentifier", length: "IfcLengthMeasure", area: "IfcAreaMeasure", volume: "IfcVolumeMeasure", angle: "IfcPlaneAngleMeasure", ratio: "IfcPositiveRatioMeasure", real: "IfcReal", int: "IfcInteger", bool: "IfcBoolean" };
 const fieldLabel = (k) => ({ prj: tr("pf.prj"), nTr: tr("pf.nTr"), track: tr("pf.track"), part: tr("pf.part"), from: tr("pf.from"), to: tr("pf.to"), length: tr("pf.length"), side: tr("pf.side"), rail: tr("pf.rail"), kgm: tr("pf.kgm"), kg: tr("pf.kg"), railKg: tr("pf.railKg"), tilt: tr("pf.tilt"),
   sleeper: tr("pf.sleeper"), pitch: tr("pf.pitch"), num: tr("pf.num"), sta: tr("pf.sta"), E: tr("pf.E"), N: tr("pf.N"), zBase: tr("pf.zBase"), cant: tr("pf.cant"), volC: tr("pf.volC"), nSl: tr("pf.nSl"),
-  vol: tr("pf.vol"), volBed: tr("pf.volBed"), volCrib: tr("pf.volCrib"), bottom: tr("pf.bottom"), crest: tr("pf.crest"), crestH: tr("pf.crestH"), slope: tr("pf.slope"), depth: tr("pf.depth"), form: tr("pf.form"), sub: tr("pf.sub") })[k] || k;
-const kindLabel = (k) => ({ project: tr("pk.project"), site: tr("pk.site"), track: tr("pk.track"), rail: tr("pk.rail"), sleeper: tr("pk.sleeper"), ballast: tr("pk.ballast") })[k] || k;
+  vol: tr("pf.vol"), volBed: tr("pf.volBed"), volCrib: tr("pf.volCrib"), bottom: tr("pf.bottom"), crest: tr("pf.crest"), crestH: tr("pf.crestH"), slope: tr("pf.slope"), depth: tr("pf.depth"), form: tr("pf.form"), sub: tr("pf.sub"),
+  turnout: tr("pf.turnout"), toType: tr("pf.toType"), fs: tr("pf.fs"), toSide: tr("pf.toSide"), branch: tr("pf.branch"), nBear: tr("pf.nBear"), bNum: tr("pf.bNum"), com: tr("pf.com") })[k] || k;
+const kindLabel = (k) => ({ project: tr("pk.project"), site: tr("pk.site"), track: tr("pk.track"), rail: tr("pk.rail"), sleeper: tr("pk.sleeper"), ballast: tr("pk.ballast"), turnout: tr("pk.turnout"), bearer: tr("pk.bearer") })[k] || k;
 const warnText = (c) => ({ noName: tr("pw.noName"), stdPrefix: tr("pw.stdPrefix"), noKinds: tr("pw.noKinds"), dupSet: tr("pw.dupSet"), dupProp: tr("pw.dupProp"), noKey: tr("pw.noKey"), badConst: tr("pw.badConst") })[c] || c;
-/* il modello di partenza: un Pset per progetto e sito (0.4.1), binario, rotaia, traversa e ballast coi campi principali */
+/* il modello di partenza: un Pset per progetto e sito (0.4.1), binario, rotaia, traversa e ballast coi campi principali;
+   dalla 0.6.4 anche deviatoio e traversone */
 function defaultPset() {
   const P = (key) => ({ name: fieldLabel(key), src: "field", key, type: CAT.PSET_FIELDS.find((f) => f.key === key).type });
   return PSET.normalize({ sets: [
@@ -3999,22 +4370,54 @@ function defaultPset() {
     { name: "ViewIFC_Rotaia", kinds: ["rail"], props: ["track", "part", "from", "to", "side", "rail", "length", "kgm", "kg"].map(P) },
     { name: "ViewIFC_Traversa", kinds: ["sleeper"], props: ["track", "part", "num", "sta", "sleeper", "pitch"].map(P) },
     { name: "ViewIFC_Ballast", kinds: ["ballast"], props: ["track", "part", "from", "to", "length", "nSl", "vol", "volBed", "volCrib", "bottom", "crest", "crestH", "slope", "depth", "sub"].map(P) },
+    { name: "ViewIFC_Deviatoio", kinds: ["turnout"], props: ["turnout", "toType", "fs", "toSide", "track", "branch", "sta", "length", "nBear", "nSl", "volC", "vol", "com"].map(P) },
+    { name: "ViewIFC_Traversone", kinds: ["bearer"], props: ["turnout", "bNum", "sta", "sleeper", "length", "volC", "kg"].map(P) },
   ] });
 }
 const psetTpl = () => S.pset || defaultPset();
 const ifcLabels = () => ({ site: tr("ifc.site"), railway: tr("ifc.railway"), track: tr("ifc.track"), railL: tr("ifc.railL"), railR: tr("ifc.railR"), sleeper: tr("ifc.sleeper"), ballast: tr("ifc.ballast"), crib: tr("ifc.crib"),
+  turnout: tr("ifc.turnout"), bearer: tr("ifc.bearer"), bladeS: tr("ifc.bladeS"), bladeC: tr("ifc.bladeC"), check: tr("ifc.check"), toBallast: tr("ifc.toBallast"), plainF: tr("ifc.plainF"),
   steel: tr("ifc.steel"), concrete: tr("ifc.concrete"), stone: tr("ifc.stone"), offset: tr("ifc.offset"), left: tr("ifc.left"), right: tr("ifc.right"), bSec: tr("ar.bSec"), bSc: tr("ar.bSc"), bwSleeper: tr("ar.bwS"), bwCrest: tr("ar.bwC"),
   fallBoth: tr("ar.fallBoth"), fallL: tr("ar.fallL"), fallR: tr("ar.fallR") });
 /* i pezzi di un binario per l'IFC e l'anteprima: coi vicini e il supercompattato della vista; in cache con la chiave
-   dell'armamento calcolato (binari, regole, passo, supercompattato) e il passo dei pezzi */
+   dell'armamento calcolato (binari, regole, passo, supercompattato) e il passo dei pezzi. Deviatoi (0.6.4), come nella
+   vista: le rotaie coi buchi degli aghi, il ballast sotto quello fra i traversoni; le rotaie dentro un deviatoio (dal
+   G.E. ai giunti d'uscita) stanno col deviatoio (toRails: [{ id, rails: track-core railPieces }]) */
 const PIECES = new Map();
-function piecesOf(t, step = stepNow()) {
-  const key = armData(t).key + "|" + step, old = PIECES.get(t.id);
-  if (old && old.key === key) return old.parts;
-  const T = derivedOf(t).T, others = S.tracks.filter((x) => x !== t).map(ixOf);
-  const parts = TC.trackPieces(T, armOf(t), { step, nbFn: (us) => TC.neighborsAlong(T, us, others), scAt: armScAt(), wallAt: armWallAt() });
-  PIECES.set(t.id, { key, parts });
-  return parts;
+function piecesEntry(t, step = stepNow()) {
+  const d = armData(t), key = d.key + "|" + step, old = PIECES.get(t.id);
+  if (old && old.key === key) return old;
+  const T = derivedOf(t).T, arm = armOf(t), others = S.tracks.filter((x) => x !== t).map(ixOf);
+  const sp = d.spans.length ? TC.splitRanges(T.H.length, d.clip, d.spans.map((s) => s.u)) : null;
+  const parts = TC.trackPieces(T, arm, { step, nbFn: (us) => TC.neighborsAlong(T, us, others), scAt: armScAt(), wallAt: armWallAt(), skip: d.skip, railClip: sp ? sp.out : d.clip, capAt: toCap() });
+  const toRails = sp ? d.spans.map((s, i) => ({ id: s.id, rails: TC.railPieces(T, arm, sp.in[i], { step }) })) : [];
+  const e = { key, parts, toRails };
+  PIECES.set(t.id, e);
+  return e;
+}
+const piecesOf = (t, step = stepNow()) => piecesEntry(t, step).parts;
+/* i deviatoi da esportare coi binari scelti (tracks): quelli che toccano un binario scelto, interi (anche i pezzi
+   sull'altro binario). Il deviatoio sta col corretto, o col deviato se il corretto non si esporta: così nessuno dei due
+   resta col buco del deviatoio (le sue rotaie e le traverse tolte sotto i traversoni).
+   → [{ at (indice in tracks del binario che lo prende), name, desc, fs, ...SW.turnoutExport, rails: [{ track, s0, T,
+   ...railPieces }] }] */
+function toExport(tracks, step) {
+  const out = [];
+  for (const x of S.turnouts) {
+    const iM = tracks.findIndex((t) => t.id === x.main), iB = x.branch != null ? tracks.findIndex((t) => t.id === x.branch) : -1, at = iM >= 0 ? iM : iB;
+    const m = trackById(x.main);
+    if (at < 0 || !m) continue;
+    const T = derivedOf(m).T, so = toSolids(x, T, TC.armAt(armOf(m), x.u)), b = x.branch != null ? trackById(x.branch) : null;
+    const where = `${m.name} ${prog(m.s0 + x.u)}`;
+    const X = SW.turnoutExport(T, x, so, toBlades(x) || [], { name: `${toName(x)} · ${where}`, main: m.name, branch: b ? b.name : null });
+    if (!X) continue;
+    const rails = [m, b].filter(Boolean).flatMap((t) => {
+      const r = piecesEntry(t, step).toRails.find((q) => q.id === x.id);
+      return r ? r.rails.map((q) => ({ ...q, track: t.name, s0: t.s0 || 0, T: derivedOf(t).T })) : [];
+    });
+    out.push({ at, name: toName(x), desc: `${m.name} · ${tr("to.geAt", { s: prog(m.s0 + x.u) })}`, fs: X.vals.fs, ...X, rails });
+  }
+  return out;
 }
 const psetCtx = (t, part) => ({ name: t.name, s0: t.s0 || 0, L: t.length, part, lb: ifcLabels() });
 const psetResolve = (kind, vals, tpl = psetTpl()) => PSET.resolve(tpl, kind, { field: (k) => vals[k] });
@@ -4139,14 +4542,15 @@ const ifcDialog = () => exportDialog("ifc"), dxfDialog = () => exportDialog("dxf
 async function exportIfc(o, step) {
   busy(tr("ix.busy")); await frame();
   try {
-    const X = await import("./track-ifc.js?v=0.5.2");
+    const X = await import("./track-ifc.js?v=0.6.4");
     const tpl = psetTpl();
-    const tracks = S.tracks.filter((t) => o.ids.includes(t.id)).map((t) => ({ name: t.name, T: derivedOf(t).T, gauge: (t.cant && t.cant.gauge) || 1.5, align: o.align, parts: piecesOf(t, step) }));
+    const sel = S.tracks.filter((t) => o.ids.includes(t.id));
+    const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, gauge: (t.cant && t.cant.gauge) || 1.5, align: o.align, parts: piecesOf(t, step) }));
     const out = X.trackIfc({ name: o.name, fileName: o.name, app: { name: "viewifc.com — " + tr("nav.here"), version: TOOL_VERSION },
-      origin: { x: Math.round(G.O.x), y: Math.round(G.O.y) }, labels: ifcLabels(), resolve: (kind, v) => psetResolve(kind, v, tpl), tracks });
+      origin: { x: Math.round(G.O.x), y: Math.round(G.O.y) }, labels: ifcLabels(), resolve: (kind, v) => psetResolve(kind, v, tpl), tracks, turnouts: toExport(sel, step) });
     download(o.name + ".ifc", out.text, "application/x-step");
     busy("");
-    toast(tr("ix.done", { f: o.name + ".ifc", r: ni(out.n.rails), s: ni(out.n.sleepers), b: ni(out.n.ballast), c: ni(out.n.cribs), a: out.n.aligns, mb: nf(out.text.length / 1048576, 1) }));
+    toast(tr("ix.done", { f: o.name + ".ifc", r: ni(out.n.rails), s: ni(out.n.sleepers), t: ni(out.n.turnouts), tb: ni(out.n.bearers), b: ni(out.n.ballast), c: ni(out.n.cribs), a: out.n.aligns, mb: nf(out.text.length / 1048576, 1) }));
   } catch (e) {
     busy("");
     console.error(e);
@@ -4157,17 +4561,18 @@ $("trIfc").addEventListener("click", ifcDialog);
 $("trDraw").addEventListener("click", () => drawStart());
 $("trLx").addEventListener("click", () => lxDialog());
 /* solidi DXF (0.4.0, track-dxf.js caricato qui): gli stessi pezzi dell'IFC; il file arriva a pezzi (un Blob) */
-const dxfLabels = () => ({ ...ifcLabels(), lRails: tr("dx.lRails"), lSleepers: tr("dx.lSleepers"), lCribs: tr("dx.lCribs"), lBallast: tr("dx.lBallast"), lAxis: tr("dx.lAxis"), lPrj: tr("dx.lPrj") });
+const dxfLabels = () => ({ ...ifcLabels(), lRails: tr("dx.lRails"), lSleepers: tr("dx.lSleepers"), lCribs: tr("dx.lCribs"), lBallast: tr("dx.lBallast"), lAxis: tr("dx.lAxis"), lPrj: tr("dx.lPrj"), lBearers: tr("dx.lBearers"), lToRails: tr("dx.lToRails"), lBlades: tr("dx.lBlades") });
 async function exportDxf(o, step) {
   busy(tr("dx.busy")); await frame();
   try {
-    const X = await import("./track-dxf.js?v=0.5.2");
+    const X = await import("./track-dxf.js?v=0.6.4");
     const tpl = psetTpl();
-    const tracks = S.tracks.filter((t) => o.ids.includes(t.id)).map((t) => ({ name: t.name, T: derivedOf(t).T, parts: piecesOf(t, step) }));
-    const out = X.trackDxf({ name: o.name, app: { name: "viewifc.com — " + tr("nav.here"), version: TOOL_VERSION }, origin: { x: Math.round(G.O.x), y: Math.round(G.O.y) }, labels: dxfLabels(), resolve: (kind, v) => psetResolve(kind, v, tpl), tracks });
+    const sel = S.tracks.filter((t) => o.ids.includes(t.id));
+    const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, parts: piecesOf(t, step) }));
+    const out = X.trackDxf({ name: o.name, app: { name: "viewifc.com — " + tr("nav.here"), version: TOOL_VERSION }, origin: { x: Math.round(G.O.x), y: Math.round(G.O.y) }, labels: dxfLabels(), resolve: (kind, v) => psetResolve(kind, v, tpl), tracks, turnouts: toExport(sel, step) });
     download(o.name + ".dxf", out.parts, "application/dxf");
     busy("");
-    toast(tr("dx.done", { f: o.name + ".dxf", r: ni(out.n.rails), s: ni(out.n.sleepers), b: ni(out.n.ballast), c: ni(out.n.cribs), mb: nf(out.size / 1048576, 1) }));
+    toast(tr("dx.done", { f: o.name + ".dxf", r: ni(out.n.rails), s: ni(out.n.sleepers), t: ni(out.n.turnouts), tb: ni(out.n.bearers), b: ni(out.n.ballast), c: ni(out.n.cribs), mb: nf(out.size / 1048576, 1) }));
   } catch (e) {
     busy("");
     console.error(e);
@@ -4193,7 +4598,7 @@ function idbOpen() {
 }
 let saveTimer = 0, dirty = false;
 function scheduleSave() { dirty = true; $("saveDot").classList.add("wait"); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); refreshStats(); }
-const snapshot = () => ({ v: 1, name: S.name, active: S.active, seq: S.seq, hidden: S.hidden, pt: S.pt, tracks: S.tracks, sc: S.sc, walls: S.walls, pset: S.pset });
+const snapshot = () => ({ v: 1, name: S.name, active: S.active, seq: S.seq, hidden: S.hidden, pt: S.pt, tracks: S.tracks, sc: S.sc, walls: S.walls, pset: S.pset, turnouts: S.turnouts });
 function restore(doc) {
   S.tracks = (doc.tracks || []).map((t) => ({ ...t, off: { h: 0, v: 0, rows: [], ...(t.off || {}) } }));
   S.hidden = doc.hidden || {}; S.name = doc.name || ""; S.pt = doc.pt != null ? doc.pt : null;
@@ -4203,6 +4608,10 @@ function restore(doc) {
   S.walls = Array.isArray(doc.walls) ? doc.walls.filter((e) => e && Array.isArray(e.P) && Array.isArray(e.I) && Array.isArray(e.ids)) : [];   // 0.3.2
   S.scCand = null;
   S.pset = doc.pset ? PSET.normalize(doc.pset) : null;
+  // deviatoi (0.6.0): solo quelli di un tipo del catalogo e su un binario che c'è
+  S.turnouts = Array.isArray(doc.turnouts) ? doc.turnouts.filter((x) => x && TO.TURNOUTS[x.key] && (x.side === "DX" || x.side === "SX") && Number.isFinite(x.u) && S.tracks.some((t) => t.id === x.main))
+    .map((x) => ({ ...x, dir: x.dir < 0 ? -1 : 1, branch: S.tracks.some((t) => t.id === x.branch) ? x.branch : null })) : [];
+  S.toSeq = Math.max(1, ...S.turnouts.map((x) => x.id + 1)); S.toSel = null;
   UNDO.length = 0; REDO.length = 0;
   DT.clear(); ARMC.rev++; ARMC.per.clear();
   setActive(doc.active || 0);

@@ -262,21 +262,25 @@ function interpH(P, s) {
 /* ---- campi per il modulo Pset (tools/common/pset-core.js) — F3 --------------------------------------------------
    Tipi di oggetto dell'IFC: «project» (IfcProject) e «site» (IfcSite) dalla 0.4.1, «track» (il binario, IfcRailwayPart .TRACK.), «rail» (una rotaia di un tratto, IfcRail),
    «sleeper» (una traversa, IfcTrackElement .SLEEPER.), «ballast» (il ballast di un tratto con gli intasi, IfcCourse
-   .BALLASTBED.). PSET_FIELDS = i campi che un modello può usare, coi tipi di oggetto che li hanno e il tipo IFC
-   proposto; i valori li dà track-core.js psetValues */
-export const PSET_KINDS = ["project", "site", "track", "rail", "sleeper", "ballast"];
-const PK_ALL = ["track", "rail", "sleeper", "ballast"], PK_RUN = ["track", "rail", "ballast"];
+   .BALLASTBED.). Dalla 0.6.4 «turnout» (il deviatoio, IfcRailwayPart .TURNOUTTRACK.; anche aghi, controrotaie e
+   ballast fra i traversoni ne portano i Pset) e «bearer» (un traversone o una traversa «F» del piano di posa,
+   IfcTrackElement .SLEEPER.). PSET_FIELDS = i campi che un modello può usare, coi tipi di oggetto che li hanno e il
+   tipo IFC proposto; i valori li dà track-core.js psetValues */
+export const PSET_KINDS = ["project", "site", "track", "rail", "sleeper", "ballast", "turnout", "bearer"];
+const PK_RUN = ["track", "rail", "ballast"];
 export const PSET_FIELDS = [
   { key: "prj", kinds: ["project", "site"], type: "label" }, { key: "nTr", kinds: ["project"], type: "int" },
-  { key: "track", kinds: PK_ALL, type: "label" }, { key: "part", kinds: ["rail", "sleeper", "ballast"], type: "int" },
-  { key: "from", kinds: PK_RUN, type: "length" }, { key: "to", kinds: PK_RUN, type: "length" }, { key: "length", kinds: ["project", ...PK_RUN], type: "length" },
+  { key: "track", kinds: ["track", "rail", "sleeper", "ballast", "turnout", "bearer"], type: "label" }, { key: "part", kinds: ["rail", "sleeper", "ballast"], type: "int" },
+  { key: "from", kinds: PK_RUN, type: "length" }, { key: "to", kinds: PK_RUN, type: "length" }, { key: "length", kinds: ["project", ...PK_RUN, "turnout", "bearer"], type: "length" },
   { key: "side", kinds: ["rail"], type: "label" }, { key: "rail", kinds: ["project", "track", "rail"], type: "label" }, { key: "kgm", kinds: ["rail"], type: "real" },
-  { key: "kg", kinds: ["rail", "sleeper"], type: "real" }, { key: "railKg", kinds: ["project", "track"], type: "real" }, { key: "tilt", kinds: ["rail"], type: "label" },
-  { key: "sleeper", kinds: ["project", "track", "sleeper", "ballast"], type: "label" }, { key: "pitch", kinds: ["sleeper", "ballast"], type: "length" },
-  { key: "num", kinds: ["sleeper"], type: "int" }, { key: "sta", kinds: ["sleeper"], type: "length" },
-  { key: "E", kinds: ["site", "sleeper"], type: "length" }, { key: "N", kinds: ["site", "sleeper"], type: "length" }, { key: "zBase", kinds: ["sleeper"], type: "length" },
-  { key: "cant", kinds: ["sleeper"], type: "length" }, { key: "volC", kinds: ["sleeper"], type: "volume" },
-  { key: "nSl", kinds: ["project", "track", "ballast"], type: "int" }, { key: "vol", kinds: ["project", "track", "ballast"], type: "volume" },
+  { key: "kg", kinds: ["rail", "sleeper", "bearer"], type: "real" }, { key: "railKg", kinds: ["project", "track"], type: "real" }, { key: "tilt", kinds: ["rail"], type: "label" },
+  { key: "sleeper", kinds: ["project", "track", "sleeper", "ballast", "bearer"], type: "label" }, { key: "pitch", kinds: ["sleeper", "ballast"], type: "length" },
+  { key: "num", kinds: ["sleeper"], type: "int" }, { key: "sta", kinds: ["sleeper", "turnout", "bearer"], type: "length" },
+  { key: "E", kinds: ["site", "sleeper", "turnout", "bearer"], type: "length" }, { key: "N", kinds: ["site", "sleeper", "turnout", "bearer"], type: "length" }, { key: "zBase", kinds: ["sleeper", "bearer"], type: "length" },
+  { key: "cant", kinds: ["sleeper"], type: "length" }, { key: "volC", kinds: ["sleeper", "turnout", "bearer"], type: "volume" },
+  { key: "nSl", kinds: ["project", "track", "ballast", "turnout"], type: "int" }, { key: "vol", kinds: ["project", "track", "ballast", "turnout"], type: "volume" },
+  { key: "turnout", kinds: ["turnout", "bearer"], type: "label" }, { key: "toType", kinds: ["turnout"], type: "label" }, { key: "fs", kinds: ["turnout"], type: "label" },
+  { key: "toSide", kinds: ["turnout"], type: "label" }, { key: "branch", kinds: ["turnout"], type: "label" }, { key: "nBear", kinds: ["turnout"], type: "int" }, { key: "bNum", kinds: ["bearer"], type: "label" }, { key: "com", kinds: ["turnout"], type: "length" },
   { key: "volBed", kinds: ["ballast"], type: "volume" }, { key: "volCrib", kinds: ["ballast"], type: "volume" }, { key: "bottom", kinds: ["ballast"], type: "label" },
   { key: "crest", kinds: ["ballast"], type: "length" }, { key: "crestH", kinds: ["ballast"], type: "length" }, { key: "slope", kinds: ["ballast"], type: "ratio" },
   { key: "depth", kinds: ["ballast"], type: "length" }, { key: "form", kinds: ["ballast"], type: "real" }, { key: "sub", kinds: ["ballast"], type: "length" },

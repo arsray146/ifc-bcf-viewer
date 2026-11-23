@@ -18,6 +18,12 @@
      entro 1 mm) coi Pset del binario; progetto e sito come due POINT
      nell'origine del sito (come l'IfcSite), solo se hanno Pset: in Civil 3D
      i property set stanno sugli oggetti, e così anche questi arrivano.
+   - Deviatoi (tappa 4, 0.6.4): gli stessi pezzi dell'IFC sui layer del
+     corretto («BP - Traversoni», «BP - Rotaie dei deviatoi», «BP - Aghi e
+     controrotaie», ballast fra i traversoni in «BP - Ballast»): traversoni
+     come 3DSOLID uno per uno, traverse «F» come INSERT del blocco della
+     traversa, rotaie come quelle dei binari, aghi, controrotaie e ballast
+     come 3DSOLID; XDATA coi Pset «bearer», «rail» e «turnout».
    - Layer per binario e componente («BP - Rotaie»), colori come nella vista.
    - I dati viaggiano in XDATA «VIEWIFC» su ogni oggetto: nome, classe IFC,
      poi ogni Pset del modello del progetto come { nome Pset, coppie nome →
@@ -25,33 +31,39 @@
      passo per Civil 3D li farà diventare property set.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.5.2";
-import * as TC from "./track-core.js?v=0.5.2";
+import * as K from "./track-catalog.js?v=0.6.4";
+import * as TC from "./track-core.js?v=0.6.4";
 import { TYPES } from "../common/pset-core.js?v=1.1.0";
 import { solidSAT, dxfSolids } from "../common/dxf-solids.js?v=1.1.0";
 
 /* nomi di partenza (la pagina li passa nella sua lingua) */
 export const DXF_LABELS = {
   lRails: "Rotaie", lSleepers: "Traverse", lCribs: "Intasi", lBallast: "Ballast", lAxis: "Asse", lPrj: "Progetto e sito",   // layer
+  lBearers: "Traversoni", lToRails: "Rotaie dei deviatoi", lBlades: "Aghi e controrotaie",
   railL: "Rotaia sinistra", railR: "Rotaia destra", sleeper: "Traversa", crib: "Intaso", ballast: "Ballast", site: "Sito",   // oggetti
+  bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F",
   left: "S", right: "D", bSec: "sezione tipo", bSc: "supercompattato", bwSleeper: "a filo traverse", bwCrest: "alla quota della cresta",
   fallBoth: "a schiena d'asino", fallL: "a una falda verso sinistra", fallR: "a una falda verso destra",
 };
-/* colori ACI (R2000 non ha i colori veri): rotaie grigio chiaro, traverse quasi bianche, ballast e intasi bruni */
-const ACI = { rails: 9, sleepers: 254, cribs: 37, ballast: 35, axis: 1, prj: 7 };
+/* colori ACI (R2000 non ha i colori veri): rotaie grigio chiaro, traverse quasi bianche, ballast e intasi bruni; nei
+   deviatoi rotaie ambra, aghi e controrotaie rame, traversoni paglierini */
+const ACI = { rails: 9, sleepers: 254, cribs: 37, ballast: 35, axis: 1, prj: 7, toRails: 42, blades: 32, bearers: 51 };
 export const XDATA_APP = "VIEWIFC";
 
 /**
  * job = { name, app: { name, version }, labels?, resolve?: (kind, valori) → Pset risolti (pset-core resolve),
  *         origin?: { x, y } (l'origine del sito, come nell'IFC; di partenza il primo punto del primo binario, al metro),
- *         tracks: [{ name, T, parts (track-core trackPieces) }] }
- * → { parts (DXF a pezzi), size, n: { tracks, rails, sleepers, cribs, ballast, blocks, faces, axes, points }, warn: [testi] }
+ *         tracks: [{ name, T, parts (track-core trackPieces) }],
+ *         turnouts?: [{ at (indice in tracks del corretto), ...track-switch turnoutExport, rails: [{ track (nome), s0, T,
+ *           ...track-core railPieces }] }] (come per l'IFC; le rotaie col loro binario T) }
+ * → { parts (DXF a pezzi), size, n: { tracks, rails, sleepers, cribs, ballast, blocks, faces, axes, points, turnouts,
+ *     bearers, blades, checks }, warn: [testi] }
  */
 export function trackDxf(job) {
   const lb = { ...DXF_LABELS, ...(job.labels || {}) }, railChord = job.railChord || 0.002;
   const w = dxfSolids({ insunits: 6 });
   w.appid(XDATA_APP);
-  const n = { tracks: 0, rails: 0, sleepers: 0, cribs: 0, ballast: 0, blocks: 0, faces: 0, axes: 0, points: 0 }, warn = new Set();
+  const n = { tracks: 0, rails: 0, sleepers: 0, cribs: 0, ballast: 0, blocks: 0, faces: 0, axes: 0, points: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0 }, warn = new Set();
   const sat = (mesh, opt) => {
     const r = solidSAT(mesh, opt);
     for (const x of r.warn) warn.add(x);
@@ -117,9 +129,7 @@ export function trackDxf(job) {
       // rotaie: sezioni vere ai capi degli estrusi, unite da facce piane
       for (const r of p.rails) {
         if (!r.segs.length) continue;
-        const pr = TC.railProfile(r.rail, r.side, railChord), us = [r.segs[0].u0, ...r.segs.map((g) => g.u1)], [ra, rb] = pr.ref;
-        const rings = us.map((u) => { const R = TC.railFrame(T, u); return pr.pts.map(([a, b]) => TC.rf3(R, a + ra, b + rb)); });
-        const s = sat(TC.sweepRings(rings, pr.pts));
+        const s = railSolid(T, r);
         w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer: L.rails, xdata: xd((r.side === "left" ? lb.railL : lb.railR) + tag, "IfcRail.RAIL", "rail", TC.psetValues("rail", r, ctxP)) });
         n.rails++;
       }
@@ -141,8 +151,46 @@ export function trackDxf(job) {
       }
     }
   }
+  // deviatoi (0.6.4): sui layer del binario che li prende (il corretto, o il deviato se il corretto non c'è)
+  for (const t of job.turnouts || []) {
+    const tk = tracks[t.at];
+    if (!tk) continue;
+    const L = {
+      rails: w.layer(`${tk.name} - ${lb.lToRails}`, ACI.toRails), blades: w.layer(`${tk.name} - ${lb.lBlades}`, ACI.blades),
+      bearers: w.layer(`${tk.name} - ${lb.lBearers}`, ACI.bearers), ballast: w.layer(`${tk.name} - ${lb.lBallast}`, ACI.ballast),
+    };
+    const vals = TC.psetValues("turnout", t.vals), cx = { name: t.vals.main, turnout: t.vals.name }, mm = (v) => Math.round(v * 1000);
+    const solid = (m, layer, name, cls, kind, v) => { const s = sat(m); w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer, xdata: xd(name, cls, kind, v) }); };
+    n.turnouts++;
+    for (const r of t.rails || []) {
+      if (!r.segs.length) continue;
+      const s = railSolid(r.T, r);
+      w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer: L.rails, xdata: xd((r.side === "left" ? lb.railL : lb.railR) + " · " + r.track, "IfcRail.RAIL", "rail", TC.psetValues("rail", r, { name: r.track, s0: r.s0, part: { i: null, u0: r.u0, u1: r.u1 }, lb })) });
+      n.rails++;
+    }
+    for (const b of t.blades || []) { solid(b, L.blades, b.which === "straight" ? lb.bladeS : lb.bladeC, "IfcRail.BLADE", "turnout", vals); n.blades++; }
+    for (const c of t.checks || []) { solid(c, L.blades, lb.check + " · " + ((c.which === "main" ? t.vals.main : t.vals.branch) || ""), "IfcRail.CHECKRAIL", "turnout", vals); n.checks++; }
+    for (const b of t.bearers || []) {
+      const pos = [], idx = [];
+      TC.pushBox(pos, idx, b.c, b.ax[0], b.ax[1], b.len, b.w, b.z0, b.z0 + b.h);
+      solid({ pos, idx }, L.bearers, lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""), "IfcTrackElement.SLEEPER", "bearer", TC.psetValues("bearer", { ...b, type: `${lb.bearer} ${mm(b.w)} × ${mm(b.h)}` }, cx));
+      n.bearers++;
+    }
+    for (const q of t.plain || []) {
+      w.model.push({ t: "insert", block: sleeperBlock(q.type), o: q.o, x: q.x, z: q.z, layer: L.bearers, xdata: xd(lb.plainF, "IfcTrackElement.SLEEPER", "bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, cx)) });
+      n.bearers++;
+    }
+    if (t.slab) { solid(t.slab, L.ballast, lb.toBallast, "IfcCourse.BALLASTBED", "turnout", vals); n.ballast++; }
+  }
   const parts = w.parts();
   return { parts, size: parts.reduce((a, p) => a + p.length, 0), n, warn: [...warn] };
+
+  // una rotaia (r = { side, rail, segs }) del binario T come solido: le sezioni vere ai capi degli estrusi
+  function railSolid(T, r) {
+    const pr = TC.railProfile(r.rail, r.side, railChord), us = [r.segs[0].u0, ...r.segs.map((g) => g.u1)], [ra, rb] = pr.ref;
+    const rings = us.map((u) => { const R = TC.railFrame(T, u); return pr.pts.map(([a, b]) => TC.rf3(R, a + ra, b + rb)); });
+    return sat(TC.sweepRings(rings, pr.pts));
+  }
 }
 
 /* punti dell'asse: le progressive del binario al metro (e i capi degli elementi), alla quota della livelletta; tolti

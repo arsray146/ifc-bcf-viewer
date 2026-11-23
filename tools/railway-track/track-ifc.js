@@ -28,6 +28,17 @@
      e volume (letto + intasi). Prima gli intasi erano IfcMappedItem dentro il
      letto: il web-ifc li leggeva bene, IfcOpenShell li rifaceva uno per uno
      (22 ms l'uno, 19 s per 482 m di binario).
+   - Deviatoi (tappa 4, 0.6.4): un IfcRailwayPart .TURNOUTTRACK. per
+     deviatoio, aggregato nel .TRACK. del suo corretto (il deviatoio va con
+     il binario del corretto), che contiene: le rotaie dal G.E. ai giunti
+     d'uscita dei due binari (IfcRail .RAIL., tolte dalle rotaie del
+     binario), gli aghi (IfcRail .BLADE.) e le controrotaie (IfcRail
+     .CHECKRAIL.) a facce, i traversoni uno per uno (IfcTrackElement
+     .SLEEPER., tipo «Traversone»: estruso del rettangolo, numero del piano
+     di posa nel Tag), le traverse «F» (il tipo della traversa) e il ballast
+     fra i traversoni (IfcCourse .BALLASTBED., col volume in Qto). Pset
+     «turnout» sul deviatoio e su aghi, controrotaie e ballast; «bearer» su
+     traversoni e «F»; «rail» sulle rotaie.
    - Pset: job.resolve(kind, valori) → Pset risolti (modulo comune
      pset-core.js col modello del progetto); valori da track-core psetValues.
      I valori uguali si scrivono una volta (IfcPropertySingleValue e
@@ -36,8 +47,8 @@
      (origine E, N).
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.5.2";
-import * as TC from "./track-core.js?v=0.5.2";
+import * as K from "./track-catalog.js?v=0.6.4";
+import * as TC from "./track-core.js?v=0.6.4";
 import { stepValue } from "../common/pset-core.js?v=1.1.0";
 import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.23.2";
 
@@ -45,18 +56,22 @@ import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-i
 export const IFC_LABELS = {
   site: "Sito", railway: "Armamento ferroviario", track: "Binario", railL: "Rotaia sinistra", railR: "Rotaia destra", sleeper: "Traversa", ballast: "Ballast", crib: "Intaso",
   part: "tratto", steel: "Acciaio", concrete: "Calcestruzzo armato precompresso", stone: "Pietrisco", offset: "Offset dall'asse ricevuto",
+  turnout: "Deviatoio", bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F",
   left: "S", right: "D", bSec: "sezione tipo", bSc: "supercompattato", bwSleeper: "a filo traverse", bwCrest: "alla quota della cresta", fallBoth: "a schiena d'asino", fallL: "a una falda verso sinistra", fallR: "a una falda verso destra",
 };
-/* colori come nella vista (rotaie grigio chiaro, traverse chiare, ballast scuro) */
-const RGB = { rail: [0.706, 0.729, 0.753], sleeper: [0.933, 0.918, 0.878], ballast: [0.486, 0.439, 0.384] };
+/* colori come nella vista (rotaie grigio chiaro, traverse chiare, ballast scuro; nei deviatoi rotaie in acciaio ambrato,
+   aghi e controrotaie in rame, traversoni velati d'ambra) */
+const RGB = { rail: [0.706, 0.729, 0.753], sleeper: [0.933, 0.918, 0.878], ballast: [0.486, 0.439, 0.384], toRail: [0.851, 0.714, 0.463], toPart: [0.784, 0.439, 0.235], bearer: [0.918, 0.839, 0.643] };
 
 /**
  * job = {
  *   name (progetto), fileName?, app: { name, version }, date?, guid?: () → GlobalId (test),
  *   origin: { x, y } (E, N dell'IfcSite: l'origine della scena), labels?: { …IFC_LABELS nella lingua della pagina },
  *   resolve?: (kind, valori) → [{ name, props: [{ name, type, value }] }]  (senza: niente Pset propri),
- *   tracks: [{ name, T (binario del motore), gauge, align (scrivere l'IfcAlignment), parts (track-core trackPieces) }]
- * } → { text (STEP), n: { tracks, rails, sleepers, ballast, cribs, aligns, segs, psets } }
+ *   tracks: [{ name, T (binario del motore), gauge, align (scrivere l'IfcAlignment), parts (track-core trackPieces) }],
+ *   turnouts?: [{ at (indice in tracks del corretto), name, desc, fs, ...track-switch turnoutExport (vals, bearers, plain,
+ *     slab, blades, checks), rails: [{ track (nome), s0, ...track-core railPieces }] }]
+ * } → { text (STEP), n: { tracks, rails, sleepers, ballast, cribs, aligns, segs, psets, turnouts, bearers, blades, checks } }
  */
 export function trackIfc(job) {
   const L = [];
@@ -66,7 +81,7 @@ export function trackIfc(job) {
   const R = (x, d = 6) => stepReal(x, d), S = stepStr, lb = { ...IFC_LABELS, ...(job.labels || {}) };
   const O = job.origin || { x: 0, y: 0 };
   const date = job.date || new Date();
-  const n = { tracks: 0, rails: 0, sleepers: 0, ballast: 0, cribs: 0, aligns: 0, segs: 0, psets: 0 };
+  const n = { tracks: 0, rails: 0, sleepers: 0, ballast: 0, cribs: 0, aligns: 0, segs: 0, psets: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0 };
 
   // --- progetto (come la Trazione elettrica)
   const org = e(`IFCORGANIZATION($,'viewifc.com',$,$,$)`);
@@ -243,14 +258,23 @@ export function trackIfc(job) {
     return align;
   };
 
+  // rotaia estrusa lungo la spezzata (binari e deviatoi): r = { side, rail, prof, segs }
+  const railShape = (r, sty) => {
+    const prof = profileOf(r.rail, r.side, r.prof), items = [];
+    for (const g of r.segs) items.push(styled(e(`IFCEXTRUDEDAREASOLID(${prof},${A3(P3(g.o[0] - O.x, g.o[1] - O.y, g.o[2]), D3(...g.z), D3(...g.x))},${Z},${R(g.len, 4)})`), sty));
+    n.segs += items.length;
+    return e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "SweptSolid")}))`);
+  };
+
   // --- binari
+  const TRK = [];
   const qto = (el, name, list) => e(`IFCRELDEFINESBYPROPERTIES(${G()},${oh},$,$,(${el}),${e(`IFCELEMENTQUANTITY(${G()},${oh},${S(name)},$,$,(${list.map(([t, nm, v]) => e(`${t}(${S(nm)},$,$,${R(v, 4)},$)`)).join(",")}))`)})`);
   for (const t of job.tracks || []) {
     const T = t.T, s0 = T.s0 || 0, Ltr = T.H.length, parts = t.parts || [], multi = parts.length > 1;
     if (t.align !== false) writeAlign(t);
     const pl = LP(railPl, a0);
     const rp = e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(chainage(s0) + " – " + chainage(s0 + Ltr))},${S(lb.track)},${pl},$,$,.ELEMENT.,.LONGITUDINAL.,.TRACK.)`);
-    partsOut.push(rp); n.tracks++;
+    partsOut.push(rp); n.tracks++; TRK.push({ rp, pl, kids: [] });
     psetsOf("track", TC.psetValues("track", parts, { name: t.name, s0, L: Ltr, lb }), rp);
     const inPart = [];
     const range = (p) => chainage(s0 + p.u0) + " – " + chainage(s0 + p.u1);
@@ -259,10 +283,7 @@ export function trackIfc(job) {
       // rotaie: estrusi del profilo lungo la spezzata
       for (const r of p.rails) {
         if (!r.segs.length) continue;
-        const prof = profileOf(r.rail, r.side, r.prof), items = [];
-        for (const g of r.segs) items.push(styled(e(`IFCEXTRUDEDAREASOLID(${prof},${A3(P3(g.o[0] - O.x, g.o[1] - O.y, g.o[2]), D3(...g.z), D3(...g.x))},${Z},${R(g.len, 4)})`), "rail"));
-        n.segs += items.length;
-        const el = e(`IFCRAIL(${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + tag)},${S(range(p))},${S(K.RAILS[r.rail].label)},${LP(pl, a0)},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "SweptSolid")}))`)},$,.RAIL.)`);
+        const el = e(`IFCRAIL(${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + tag)},${S(range(p))},${S(K.RAILS[r.rail].label)},${LP(pl, a0)},${railShape(r, "rail")},$,.RAIL.)`);
         railType(r.rail).occ.push(el); mats.steel.push(el); inPart.push(el); n.rails++;
         psetsOf("rail", TC.psetValues("rail", r, ctxP), el);
       }
@@ -296,7 +317,65 @@ export function trackIfc(job) {
     if (inPart.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G()},${oh},$,$,(${inPart.join(",")}),${rp})`);
   }
   if (partsOut.length) e(`IFCRELAGGREGATES(${G()},${oh},$,$,${railway},(${partsOut.join(",")}))`);
-  for (const T of [...RAILTYPES.values(), ...SLTYPES.values()]) if (T.occ.length) e(`IFCRELDEFINESBYTYPE(${G()},${oh},$,$,(${T.occ.join(",")}),${T.ty})`);
+
+  // --- deviatoi (0.6.4): nel .TRACK. del corretto
+  const RECTS = new Map(), BEARERT = { ty: null, occ: [] };
+  const p2d0 = e(`IFCAXIS2PLACEMENT2D(${e("IFCCARTESIANPOINT((0.,0.))")},$)`);
+  const rect = (len, w) => { const k = R(len, 4) + "|" + R(w, 4); if (!RECTS.has(k)) RECTS.set(k, e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${p2d0},${R(len, 4)},${R(w, 4)})`)); return RECTS.get(k); };
+  const mm = (v) => Math.round(v * 1000);
+  for (const t of job.turnouts || []) {
+    const tk = TRK[t.at];
+    if (!tk) continue;
+    const tpl = LP(tk.pl, a0), main = t.vals.main;
+    const tp = e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(t.desc || "")},${S(t.fs || lb.turnout)},${tpl},$,$,.ELEMENT.,.LONGITUDINAL.,.TURNOUTTRACK.)`);
+    tk.kids.push(tp); n.turnouts++;   // nel binario del corretto, o del deviato se il corretto non c'è
+    psetsOf("turnout", TC.psetValues("turnout", t.vals), tp);
+    const inT = [], here = () => LP(tpl, a0), tess = (m, sty) => e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(m.pos, m.idx, O.x, O.y, 5), sty)], "Tessellation")}))`);
+    // rotaie del deviatoio (dal G.E. ai giunti d'uscita, sui due binari)
+    for (const r of t.rails || []) {
+      if (!r.segs.length) continue;
+      const el = e(`IFCRAIL(${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + " · " + r.track)},${S(chainage(r.s0 + r.u0) + " – " + chainage(r.s0 + r.u1))},${S(K.RAILS[r.rail].label)},${here()},${railShape(r, "toRail")},$,.RAIL.)`);
+      railType(r.rail).occ.push(el); mats.steel.push(el); inT.push(el); n.rails++;
+      psetsOf("rail", TC.psetValues("rail", r, { name: r.track, s0: r.s0, part: { i: null, u0: r.u0, u1: r.u1 }, lb }), el);
+    }
+    // aghi e controrotaie (a facce: la sezione cambia lungo l'ago)
+    for (const b of t.blades || []) {
+      const el = e(`IFCRAIL(${G()},${oh},${S(b.which === "straight" ? lb.bladeS : lb.bladeC)},$,${S(K.RAILS[b.rail] ? K.RAILS[b.rail].label : b.rail)},${here()},${tess(b, "toPart")},$,.BLADE.)`);
+      mats.steel.push(el); inT.push(el); n.blades++;
+      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+    }
+    for (const c of t.checks || []) {
+      const el = e(`IFCRAIL(${G()},${oh},${S(lb.check + " · " + (c.which === "main" ? main : t.vals.branch || ""))},$,'UIC 33',${here()},${tess(c, "toPart")},$,.CHECKRAIL.)`);
+      mats.steel.push(el); inT.push(el); n.checks++;
+      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+    }
+    // traversoni: il rettangolo estruso in su dalla base, x lungo il traversone; numero del piano di posa nel Tag
+    if (t.bearers && t.bearers.length && !BEARERT.ty) BEARERT.ty = e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(lb.bearer)},${S(lb.concrete)},$,$,$,$,$,.SLEEPER.)`);
+    for (const b of t.bearers || []) {
+      const ty = `${lb.bearer} ${mm(b.w)} × ${mm(b.h)}`, solid = styled(e(`IFCEXTRUDEDAREASOLID(${rect(b.len, b.w)},${a0},${Z},${R(b.h, 4)})`), "bearer");
+      const bpl = LP(tpl, A3(P3(b.c[0] - O.x, b.c[1] - O.y, b.z0), Z, D3(b.ax[0], b.ax[1], 0)));
+      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""))},${S(chainage(b.sta))},${S(ty)},${bpl},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([solid], "SweptSolid")}))`)},${S(String(b.n ?? ""))},.SLEEPER.)`);
+      BEARERT.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
+      psetsOf("bearer", TC.psetValues("bearer", { ...b, type: ty }, { name: main, turnout: t.vals.name }), el);
+    }
+    // traverse «F» del piano di posa: il tipo della traversa, come nei binari
+    for (const q of t.plain || []) {
+      const Ty = sleeperType(q.type), spl = LP(tpl, A3(P3(q.o[0] - O.x, q.o[1] - O.y, q.o[2]), D3(...q.z), D3(...q.x)));
+      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.plainF)},${S(chainage(q.sta))},${S(K.SLEEPERS[q.type].label)},${spl},${Ty.pds},'F',.SLEEPER.)`);
+      Ty.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
+      psetsOf("bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, { name: main, turnout: t.vals.name }), el);
+    }
+    // ballast fra i traversoni
+    if (t.slab) {
+      const el = e(`IFCCOURSE(${G()},${oh},${S(lb.toBallast)},$,${S(lb.stone)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(t.slab.pos, t.slab.idx, O.x, O.y, 4), "ballast")], "Tessellation")}))`)},$,.BALLASTBED.)`);
+      mats.stone.push(el); inT.push(el); n.ballast++;
+      qto(el, "Qto_CourseBaseQuantities", [["IFCQUANTITYVOLUME", "Volume", t.slab.vol]]);
+      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+    }
+    if (inT.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G()},${oh},$,$,(${inT.join(",")}),${tp})`);
+  }
+  for (const tk of TRK) if (tk.kids.length) e(`IFCRELAGGREGATES(${G()},${oh},$,$,${tk.rp},(${tk.kids.join(",")}))`);
+  for (const T of [...RAILTYPES.values(), ...SLTYPES.values(), BEARERT]) if (T.ty && T.occ.length) e(`IFCRELDEFINESBYTYPE(${G()},${oh},$,$,(${T.occ.join(",")}),${T.ty})`);
   for (const [k, cat] of [["steel", "Steel"], ["concrete", "Concrete"], ["stone", "Aggregate"]]) if (mats[k].length) e(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${mats[k].join(",")}),${e(`IFCMATERIAL(${S(lb[k])},$,${S(cat)})`)})`);
   // 0.4.1: Pset del progetto (i binari esportati) e del sito (la sua origine)
   psetsOf("project", TC.psetValues("project", (job.tracks || []).map((t) => ({ name: t.name, parts: t.parts || [], L: t.T.H.length, s0: t.T.s0 || 0 })), { name: job.name || "" }), proj);

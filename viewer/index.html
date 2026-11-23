@@ -336,6 +336,23 @@ main.left-off .left-resize{display:none}
 .pc-modal-f button{padding:8px 14px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
 .pc-modal-sub{border-color:var(--lime-deep)!important;background:var(--lime-soft)!important}
 .pc-modal-all:hover,.pc-modal-sub:hover{border-color:var(--lime)}
+/* colonne del report (v2.14.0): foglio e riga d'intestazione, una tendina per informazione, anteprima */
+.rmap-modal{width:min(640px,94vw);max-height:92vh;display:flex;flex-direction:column}
+.rmap-modal .pc-modal-b{overflow:auto}
+.rmap-src{display:flex;flex-wrap:wrap;gap:10px 16px;margin:10px 0 8px}
+.rmap-src label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.rmap-src select,.rmap-src input{max-width:220px}
+.rmap-src input{width:64px}
+.rmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 14px}
+.rmap-grid label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.rmap-grid label span{flex:0 0 118px}
+.rmap-grid label.req span{color:var(--text);font-weight:600}
+.rmap-grid select{flex:1;min-width:0}
+.rmap-hint{margin-top:8px;font-size:11.5px;color:var(--faint);line-height:1.4}
+.rmap-prev{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);font-size:12px;color:var(--muted)}
+.rmap-prev ul{margin:4px 0 0 16px;padding:0}
+.rmap-rem{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--muted)}
+.pc-modal-f button:disabled{opacity:.45;cursor:default}
 /* conferma generica (appConfirm): l'azione distruttiva è marcata, la sicura ha il focus */
 .pc-modal-ok.danger{border-color:var(--st-open);color:var(--st-open)}
 .pc-modal-ok.danger:hover{background:var(--st-open);color:#fff}
@@ -1828,7 +1845,7 @@ input.cb-sw:hover,input.cb-sw:focus-visible{outline:2px solid var(--lime-deep);o
   <div class="lp-wrap">
     <div class="lp-hero">
       <div class="lp-copy">
-        <div class="lp-chip lp-in"><span class="pulse"></span><span><b>v2.13</b>&nbsp;·&nbsp;<span data-i18n="lp.chip">Nuovo: locali (IfcSpace) in 3D, trasparenti e selezionabili</span></span></div>
+        <div class="lp-chip lp-in"><span class="pulse"></span><span><b>v2.14</b>&nbsp;·&nbsp;<span data-i18n="lp.chip">Nuovo: report Solibri di qualsiasi struttura, scegli tu le colonne</span></span></div>
         <h1 class="lp-h1 lp-in" style="--d:.06s"><span data-i18n="lp.h1a">Esplora.</span><br><span data-i18n="lp.h1a2">Verifica.</span><br><span data-i18n="lp.h1b">Costruisci </span><span class="accent" data-i18n="lp.h1c">meglio.</span></h1>
         <p class="lp-sub lp-in" style="--d:.12s" data-i18n="lp.sub">Il viewer BIM per IFC e BCF. Visualizza i modelli, coordina le issue ed edita i parametri direttamente nel 3D.</p>
         <div class="lp-cta lp-in" style="--d:.18s">
@@ -1956,17 +1973,17 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
    bottone rispondeva ("Carica IFC non funziona più"). Con l'URL che cambia a
    ogni release il .js vecchio in cache non viene più usato. vendor/ resta
    senza versione: cambia solo quando si aggiornano three o web-ifc. */
-import { readLASHeader, parseLAS } from "./las.js?v=2.13.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
-import { parseE57, e57PointCount } from "./e57.js?v=2.13.0";           // studio import PointCloud (E57)
-import { parseIds, evaluateIds } from "./ids.js?v=2.13.0";             // feature Controlli IDS
-import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.13.0";  // feature QTO (v2.5.0)
+import { readLASHeader, parseLAS } from "./las.js?v=2.14.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
+import { parseE57, e57PointCount } from "./e57.js?v=2.14.0";           // studio import PointCloud (E57)
+import { parseIds, evaluateIds } from "./ids.js?v=2.14.0";             // feature Controlli IDS
+import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.14.0";  // feature QTO (v2.5.0)
 import { TriBvh, hardPair, clearancePair, penetrationPair, broadPhase, expandClassName, clashKey,
-         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.13.0";  // clash detection (v2.6.0) + distanze nuvola
+         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.14.0";  // clash detection (v2.6.0) + distanze nuvola
 import { makeCodebook, matchCodeProp, classifyElement, summarize as summarizeCodes, stubCsv,
-         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.13.0";  // studio verifica nuvola ↔ modello
-import * as SRCH from "./search.js?v=2.13.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
-import * as CAPS from "./caps.js?v=2.13.0";                            // tappi pieni delle sezioni (v2.10.2)
-import * as CBY from "./colorby.js?v=2.13.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
+         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.14.0";  // studio verifica nuvola ↔ modello
+import * as SRCH from "./search.js?v=2.14.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
+import * as CAPS from "./caps.js?v=2.14.0";                            // tappi pieni delle sezioni (v2.10.2)
+import * as CBY from "./colorby.js?v=2.14.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
 import * as WebIFC from "./vendor/web-ifc-api.js";
 
 /* ============================================================================
@@ -2069,7 +2086,7 @@ import * as WebIFC from "./vendor/web-ifc-api.js";
 /* ============================ stato globale ============================ */
 /* Lo stato è dichiarato NELLA sezione che lo usa (vedi indice); qui vivono solo
    le costanti trasversali a tutto il modulo. */
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.14.0";
 const $ = (id) => document.getElementById(id);
 
 /* ============================ i18n IT/EN ============================ */
@@ -2347,7 +2364,7 @@ const STRINGS = {
     "navHelp": "Orbita: tasto sx &nbsp;·&nbsp; Pan: rotella premuta &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× clic rotella: zoom esteso",
     "drop.big": "Trascina qui i file IFC e BCF",
     "drop.small": "Oppure usa i pulsanti in alto. Clic su un elemento nel 3D per leggerne le proprietà, <kbd>Esc</kbd> per deselezionare. Doppio clic su un modello in elenco per inquadrarlo.",
-    "lp.chip": "Nuovo: locali (IfcSpace) in 3D, trasparenti e selezionabili",
+    "lp.chip": "Nuovo: report Solibri di qualsiasi struttura, scegli tu le colonne",
     "lp.h1a": "Esplora.", "lp.h1a2": "Verifica.", "lp.h1b": "Costruisci ", "lp.h1c": "meglio.",
     "lp.sub": "Il viewer BIM per IFC e BCF. Visualizza i modelli, coordina le issue ed edita i parametri direttamente nel 3D.",
     "lp.ctaIfc": "Carica IFC", "lp.ctaIfcSub": "Supporta IFC2x3, IFC4, IFC4x3",
@@ -2609,6 +2626,20 @@ const STRINGS = {
     "toast.reportUnrecognized": "{f}: nessuna issue riconosciuta — è un Checking Summary Solibri (Issue+Components+Model)?",
     "toast.reportLoaded": "{f}: {n} issues importate dal report.",
     "toast.reportErr": "Lettura report fallita: {e}",
+    "toast.reportMapped": "{f}: {n} issues lette con le colonne già scelte per questa struttura (⚙ accanto al file per cambiarle).",
+    "toast.reportCancelled": "{f}: report non caricato.",
+    "src.remapReport": "Scegli le colonne del report",
+    "rmap.title": "Colonne del report",
+    "rmap.intro": "<b>{f}</b> non ha la struttura del Checking Summary di Solibri. Indica in quale colonna sta ciascuna informazione: <b>GUID</b> e <b>issue</b> sono obbligatori.",
+    "rmap.sheet": "Foglio", "rmap.hdrRow": "Riga delle intestazioni", "rmap.none": "— nessuna —",
+    "rmap.f.guid": "GUID del componente", "rmap.f.issue": "Issue (nome)", "rmap.f.id": "ID issue",
+    "rmap.f.severity": "Gravità", "rmap.f.desc": "Descrizione", "rmap.f.rule": "Regola", "rmap.f.ruleset": "Ruleset",
+    "rmap.f.decision": "Decisione / stato", "rmap.f.comp": "Nome del componente", "rmap.f.model": "Modello",
+    "rmap.hint": "Va bene sia la tabella piatta (una riga per componente, issue ripetuta) sia quella a scalare (riga della issue e sotto i suoi componenti): le righe della stessa issue si raggruppano, per ID se c'è la colonna, altrimenti per regola, nome e descrizione.",
+    "rmap.preview": "Anteprima: {n} issues, {c} componenti con GUID",
+    "rmap.previewNone": "Scegli le colonne del GUID e della issue per vedere l'anteprima.",
+    "rmap.remember": "Ricorda per i report con le stesse intestazioni",
+    "rmap.cancel": "Annulla", "rmap.load": "Carica",
     "toast.noReport": "Nessun report caricato.",
     "toast.statusChanged": "Stato issue → {s}. Ricordati di scaricare il BCF aggiornato.",
     "toast.noStatusChange": "Nessun cambio di stato da scaricare.",
@@ -2941,7 +2972,7 @@ const STRINGS = {
     "navHelp": "Orbit: left button &nbsp;·&nbsp; Pan: wheel pressed &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× wheel click: zoom to fit",
     "drop.big": "Drag IFC and BCF files here",
     "drop.small": "Or use the buttons above. Click an element in 3D to read its properties, <kbd>Esc</kbd> to deselect. Double-click a model in the list to frame it.",
-    "lp.chip": "New: spaces (IfcSpace) in 3D, transparent and selectable",
+    "lp.chip": "New: Solibri reports of any layout, you pick the columns",
     "lp.h1a": "Explore.", "lp.h1a2": "Review.", "lp.h1b": "Build ", "lp.h1c": "better.",
     "lp.sub": "The BIM viewer for IFC and BCF. Visualize models, coordinate issues and edit parameters right in the 3D view.",
     "lp.ctaIfc": "Upload IFC", "lp.ctaIfcSub": "Supports IFC2x3, IFC4, IFC4x3",
@@ -3195,6 +3226,20 @@ const STRINGS = {
     "toast.reportUnrecognized": "{f}: no issue recognized — is it a Solibri Checking Summary (Issue+Components+Model)?",
     "toast.reportLoaded": "{f}: {n} issues imported from the report.",
     "toast.reportErr": "Report read failed: {e}",
+    "toast.reportMapped": "{f}: {n} issues read with the columns already chosen for this layout (⚙ next to the file to change them).",
+    "toast.reportCancelled": "{f}: report not loaded.",
+    "src.remapReport": "Choose the report columns",
+    "rmap.title": "Report columns",
+    "rmap.intro": "<b>{f}</b> does not have the layout of a Solibri Checking Summary. Tell which column holds each piece of information: <b>GUID</b> and <b>issue</b> are required.",
+    "rmap.sheet": "Sheet", "rmap.hdrRow": "Header row", "rmap.none": "— none —",
+    "rmap.f.guid": "Component GUID", "rmap.f.issue": "Issue (name)", "rmap.f.id": "Issue ID",
+    "rmap.f.severity": "Severity", "rmap.f.desc": "Description", "rmap.f.rule": "Rule", "rmap.f.ruleset": "Ruleset",
+    "rmap.f.decision": "Decision / status", "rmap.f.comp": "Component name", "rmap.f.model": "Model",
+    "rmap.hint": "Both a flat table (one row per component, issue repeated) and a stepped one (the issue row with its components below) work: rows of the same issue are grouped, by ID if there is that column, otherwise by rule, name and description.",
+    "rmap.preview": "Preview: {n} issues, {c} components with a GUID",
+    "rmap.previewNone": "Choose the GUID and issue columns to see the preview.",
+    "rmap.remember": "Remember for reports with the same headers",
+    "rmap.cancel": "Cancel", "rmap.load": "Load",
     "toast.noReport": "No report loaded.",
     "toast.statusChanged": "Issue status → {s}. Remember to download the updated BCF.",
     "toast.noStatusChange": "No status change to download.",
@@ -7323,10 +7368,10 @@ function idsInvalidate() {
 const SEV_COLOR = { critical: "#C0392B", moderate: "#E0A100", low: "#3E7CB1", rejected: "#8E8E8E", other: "#7A7A7A" };
 function sevKeyOf(s) {
   s = (s || "").toLowerCase();
-  if (s.includes("critic")) return "critical";
-  if (s.includes("moderate")) return "moderate";
-  if (s.includes("low")) return "low";
-  if (s.includes("reject")) return "rejected";
+  if (s.includes("critic")) return "critical";                        // Critical, Critico/a
+  if (s.includes("moderat")) return "moderate";                       // Moderate, Moderato/a (v2.14.0)
+  if (s.includes("low") || s.includes("bass")) return "low";          // Low, Basso/a
+  if (s.includes("reject") || s.includes("rifiut")) return "rejected"; // Rejected, Rifiutato/a
   return "other";
 }
 
@@ -7401,19 +7446,249 @@ function parseSolibriReport(wb, fileName) {
   return out;
 }
 
+/* ===================== report a colonne scelte (v2.14.0) =====================
+   Il Checking Summary classico si riconosce dalle intestazioni inglesi a due righe
+   (parseSolibriReport). Tutti gli altri — intestazioni in italiano, tabella piatta con una riga
+   per componente, colonne rinominate o spostate — si leggono con una MAPPATURA scelta
+   dall'utente: per ogni informazione l'indice della colonna che la contiene (-1 = nessuna).
+   Qui solo funzioni pure (test/test_report_map.js); finestra e memoria più sotto. */
+const REP_FIELDS = ["guid", "issue", "id", "severity", "desc", "rule", "ruleset", "decision", "comp", "model"];
+const REP_REQUIRED = ["guid", "issue"];
+/* proposta automatica, sull'intestazione senza maiuscole né accenti; l'ordine conta: ogni
+   colonna va a un campo solo, e ruleset prima di regola, GUID prima di componente */
+const REP_GUESS = [
+  ["guid", [/^(component |componente |elemento )?(ifc ?)?guid$/, /guid|globalid|global id/]],
+  ["ruleset", [/rule ?set|set di regole|insieme di regole/]],
+  ["rule", [/^(rule|regola|rule name|nome regola|nome della regola)$/, /rule|regola|controllo/]],
+  ["severity", [/severity|gravita|priorit|criticita|livello/]],
+  ["decision", [/decision|decisione|stato|status|esito|approva/]],
+  ["id", [/^(issue |problema )?(id|n|nr|n\.|no|num|numero|#)$/, /^(issue id|id issue|id problema|codice issue)$/]],
+  ["issue", [/^(issue|issues|issue name|nome issue|problema|problemi|titolo|title|segnalazione|anomalia|name|nome)$/, /issue|problem|segnalaz|anomali/]],
+  ["desc", [/^(descrizione|description|issue description|descrizione issue|descrizione problema)$/, /descri|note|commento|comment/]],
+  ["comp", [/^(component|componente|component name|nome componente|elemento|element|oggetto|object)$/, /component|element|oggetto|object/]],
+  ["model", [/^(model|modello|model name|nome modello|file|file ifc)$/, /model|file/]]
+];
+const _repNorm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** indice di colonna → lettera di Excel (0 → A, 26 → AA) */
+function repColLetter(i) {
+  let s = "";
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+}
+/** riga delle intestazioni fra le prime 40: quella con più celle di testo (non numeri), con un
+    premio se contiene una colonna GUID; a pari punteggio la prima. -1 se nessuna ha almeno 2 celle */
+function repDetectHeader(rows) {
+  let best = -1, bestScore = 0;
+  for (let i = 0; i < Math.min(rows.length, 40); i++) {
+    const cells = (rows[i] || []).map(c => String(c == null ? "" : c).trim()).filter(Boolean);
+    const txt = cells.filter(c => !/^[-+]?[\d.,\s]+$/.test(c));
+    if (txt.length < 2) continue;
+    const score = txt.length + (txt.some(c => /guid/i.test(c)) ? 5 : 0);
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  return best;
+}
+/** proposta di mappatura dalla riga d'intestazione: {campo: indice | -1} */
+function repGuessMap(header) {
+  const h = (header || []).map(_repNorm), used = new Set(), map = {};
+  for (const k of REP_FIELDS) map[k] = -1;
+  for (const [k, res] of REP_GUESS) {
+    for (const re of res) {
+      const c = h.findIndex((x, j) => x && !used.has(j) && re.test(x));
+      if (c >= 0) { map[k] = c; used.add(c); break; }
+    }
+  }
+  return map;
+}
+/** firma della struttura = le intestazioni (non il nome del foglio, che cambia da un export
+    all'altro): stessa firma = stessa mappatura */
+function repSignature(header) {
+  return (header || []).map(_repNorm).join("|").replace(/\|+$/, "");
+}
+/** le issue del report con la mappatura data. Due forme, anche mescolate:
+    - piatta: ogni riga ha issue e GUID; le righe della stessa issue si raggruppano (per ID se
+      mappato, altrimenti per ruleset + regola + nome + descrizione);
+    - a scalare: righe di ruleset, di regola, di issue e sotto i componenti col solo GUID, che
+      vanno all'ultima issue incontrata.
+    I valori tra < > (i «<n/a>» di Solibri) valgono vuoti; un GUID ripetuto nella stessa issue conta una volta. */
+function parseMappedReport(rows, hdr, map, fileName) {
+  const S = v => v == null ? "" : String(v).trim();
+  const get = (r, k) => { const v = map[k] >= 0 ? S(r[map[k]]) : ""; return v.startsWith("<") ? "" : v; };
+  const out = [], byKey = new Map();
+  let curRs = "", curRule = "", cur = null;
+  for (let i = hdr + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const rs = get(r, "ruleset"), ru = get(r, "rule"), name = get(r, "issue"), id = get(r, "id"), guid = get(r, "guid");
+    if (rs && rs !== curRs) { curRs = rs; curRule = ""; cur = null; }
+    if (ru && ru !== curRule) { curRule = ru; cur = null; }
+    if (name || id) {
+      const desc = get(r, "desc");
+      const key = id ? "id\u0001" + id : [curRs, curRule, name, desc].join("\u0001");
+      cur = byKey.get(key);
+      if (!cur) {
+        cur = {
+          id: "rep_" + out.length + "_" + Math.random().toString(36).slice(2, 7),
+          file: fileName, section: "", ruleset: curRs, rule: curRule, ruleDesc: "",
+          name: name || id, desc, severity: get(r, "severity"), decision: get(r, "decision"), count: 0, components: []
+        };
+        cur.sevKey = sevKeyOf(cur.severity);
+        byKey.set(key, cur);
+        out.push(cur);
+      }
+    }
+    if (guid && cur && !cur.components.some(c => c.guid === guid))
+      cur.components.push({ name: get(r, "comp"), guid, model: get(r, "model") });
+  }
+  for (const t of out) t.count = t.components.length;
+  return out;
+}
+/* ---- fine delle funzioni pure dei report a colonne scelte ---- */
+
+/* ---- finestra delle colonne e memoria (v2.14.0) ----
+   La mappatura scelta si ricorda per firma (le intestazioni) in localStorage: il prossimo
+   report con la stessa struttura si legge da solo. Il workbook di ogni report caricato resta in
+   memoria (reportBooks), così il ⚙ accanto al file riapre la finestra senza ricaricarlo. */
+const REP_MAP_KEY = "viewer_report_colmaps";
+const reportBooks = new Map();   // nome file → workbook SheetJS
+function _repSheetRows(wb, sn) {
+  return XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null, raw: false });
+}
+function _repMapsLoad() { try { return JSON.parse(localStorage.getItem(REP_MAP_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function _repMapsSave(sig, entry) {
+  try { const all = _repMapsLoad(); all[sig] = entry; localStorage.setItem(REP_MAP_KEY, JSON.stringify(all)); } catch (e) { /* memoria del browser non disponibile: si richiederà */ }
+}
+/* mappatura salvata che combacia con un foglio del workbook → issue lette, altrimenti null.
+   Si prova la riga d'intestazione trovata da sola e quelle scelte a mano in passato. */
+function _repFromSaved(wb, fileName) {
+  const all = _repMapsLoad();
+  const savedHdrs = Object.values(all).map(e => e && e.hdr).filter(Number.isInteger);
+  if (!savedHdrs.length) return null;
+  for (const sn of wb.SheetNames) {
+    const rows = _repSheetRows(wb, sn);
+    for (const hdr of new Set([repDetectHeader(rows), ...savedHdrs])) {
+      if (hdr < 0 || hdr >= rows.length) continue;
+      const e = all[repSignature(rows[hdr])];
+      if (!e || !e.map) continue;
+      const parsed = parseMappedReport(rows, hdr, e.map, fileName);
+      if (parsed.length) return parsed;
+    }
+  }
+  return null;
+}
+/** finestra: foglio, riga d'intestazione e una tendina per informazione, con l'anteprima di
+    quante issue e quanti GUID ne escono. Risolve con le issue lette, o null se annullata. */
+function reportColumnsDialog(wb, fileName) {
+  return new Promise((resolve) => {
+    const sheets = wb.SheetNames;
+    const rowsOf = new Map();
+    const rows = (sn) => { if (!rowsOf.has(sn)) rowsOf.set(sn, _repSheetRows(wb, sn)); return rowsOf.get(sn); };
+    /* foglio di partenza: quello con la riga d'intestazione più convincente */
+    let sheet = sheets[0];
+    for (const sn of sheets) if (repDetectHeader(rows(sn)) >= 0) { sheet = sn; break; }
+    let hdr = Math.max(0, repDetectHeader(rows(sheet)));
+    let map = repGuessMap(rows(sheet)[hdr]);
+    const ov = document.createElement("div");
+    ov.className = "pc-modal-ov";
+    ov.innerHTML =
+      `<div class="pc-modal rmap-modal" role="dialog" aria-modal="true">` +
+      `<div class="pc-modal-h">${esc(tr("rmap.title"))}</div>` +
+      `<div class="pc-modal-b">${tr("rmap.intro", { f: esc(fileName) })}` +
+      `<div class="rmap-src"><label>${esc(tr("rmap.sheet"))}<select class="rmap-sheet">${sheets.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>` +
+      `<label>${esc(tr("rmap.hdrRow"))}<input class="rmap-hdr" type="number" min="1" step="1"></label></div>` +
+      `<div class="rmap-grid"></div>` +
+      `<div class="rmap-hint">${esc(tr("rmap.hint"))}</div>` +
+      `<div class="rmap-prev"></div>` +
+      `<label class="rmap-rem"><input type="checkbox" class="rmap-remember" checked> ${esc(tr("rmap.remember"))}</label></div>` +
+      `<div class="pc-modal-f"><button class="pc-modal-sub" data-act="no">${esc(tr("rmap.cancel"))}</button>` +
+      `<button class="pc-modal-ok" data-act="ok">${esc(tr("rmap.load"))}</button></div></div>`;
+    document.body.appendChild(ov);
+    const $q = (s) => ov.querySelector(s);
+    $q(".rmap-sheet").value = sheet;
+    let parsed = [];
+    const paint = () => {
+      const header = rows(sheet)[hdr] || [];
+      $q(".rmap-hdr").value = hdr + 1;
+      const ncol = Math.max(header.length, ...rows(sheet).slice(hdr + 1, hdr + 30).map(r => (r || []).length), 0);
+      const opts = (sel) => `<option value="-1">${esc(tr("rmap.none"))}</option>` + Array.from({ length: ncol }, (_, c) => {
+        const h = String(header[c] == null ? "" : header[c]).trim();
+        return `<option value="${c}"${c === sel ? " selected" : ""}>${repColLetter(c)}${h ? " · " + esc(h) : ""}</option>`;
+      }).join("");
+      $q(".rmap-grid").innerHTML = REP_FIELDS.map(k =>
+        `<label class="${REP_REQUIRED.includes(k) ? "req" : ""}"><span>${esc(tr("rmap.f." + k))}${REP_REQUIRED.includes(k) ? " *" : ""}</span>` +
+        `<select data-k="${k}">${opts(map[k])}</select></label>`).join("");
+      ov.querySelectorAll(".rmap-grid select").forEach(s => s.addEventListener("change", () => { map[s.dataset.k] = +s.value; preview(); }));
+      preview();
+    };
+    const preview = () => {
+      const ready = REP_REQUIRED.every(k => map[k] >= 0);
+      parsed = ready ? parseMappedReport(rows(sheet), hdr, map, fileName) : [];
+      const nComp = parsed.reduce((a, t) => a + t.components.length, 0);
+      $q(".rmap-prev").innerHTML = !ready ? esc(tr("rmap.previewNone")) :
+        `<b>${esc(tr("rmap.preview", { n: parsed.length, c: nComp }))}</b>` +
+        (parsed.length ? `<ul>${parsed.slice(0, 3).map(t => `<li>${esc(t.name)}${t.severity ? " · " + esc(t.severity) : ""} · ${t.components.length} GUID</li>`).join("")}</ul>` : "");
+      $q('[data-act="ok"]').disabled = !(ready && parsed.length);
+    };
+    $q(".rmap-sheet").addEventListener("change", (e) => {
+      sheet = e.target.value; hdr = Math.max(0, repDetectHeader(rows(sheet))); map = repGuessMap(rows(sheet)[hdr]); paint();
+    });
+    $q(".rmap-hdr").addEventListener("change", (e) => {
+      const v = Math.round(+e.target.value) - 1;
+      if (Number.isFinite(v) && v >= 0 && v < rows(sheet).length) { hdr = v; map = repGuessMap(rows(sheet)[hdr]); }
+      paint();
+    });
+    const done = (v) => { ov.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") done(null); };
+    $q('[data-act="no"]').addEventListener("click", () => done(null));
+    $q('[data-act="ok"]').addEventListener("click", () => {
+      if (!parsed.length) return;
+      if ($q(".rmap-remember").checked) _repMapsSave(repSignature(rows(sheet)[hdr]), { map: { ...map }, hdr, at: new Date().toISOString() });
+      done(parsed);
+    });
+    ov.addEventListener("click", (e) => { if (e.target === ov) done(null); });   // clic fuori = annulla
+    document.addEventListener("keydown", onKey);
+    paint();
+    $q(".rmap-sheet").focus();
+  });
+}
+/* ⚙ accanto al file: rilegge lo stesso workbook con colonne scelte di nuovo */
+async function remapReportFile(fname) {
+  const wb = reportBooks.get(fname);
+  if (!wb) return;
+  const parsed = await reportColumnsDialog(wb, fname);
+  if (!parsed) return;
+  if (activeReport && activeReport.file === fname) { closeDetail(); clearHighlight(); }
+  reportTopics = reportTopics.filter(t => t.file !== fname).concat(parsed);
+  classeCache.clear();
+  updateIssuesBadge(); renderSevChips(); renderReportList(); renderReportSources();
+  toast(tr("toast.reportLoaded", { f: fname, n: parsed.length }));
+}
+
 async function loadReport(file) {
   showLoading(tr("load.reading", { f: file.name }));
   try {
     await ensureXlsxLib();
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: "array" });
-    const parsed = parseSolibriReport(wb, file.name);
+    let parsed = parseSolibriReport(wb, file.name);
+    let how = "reportLoaded";
+    /* v2.14.0 — non è il Checking Summary classico: colonne già scelte per questa struttura,
+       altrimenti la finestra delle colonne (annullata = niente caricato) */
     if (!parsed.length) {
-      toast(tr("toast.reportUnrecognized", { f: file.name }));
+      parsed = _repFromSaved(wb, file.name);
+      if (parsed) how = "reportMapped";
+      else {
+        hideLoading();
+        parsed = await reportColumnsDialog(wb, file.name);
+        if (!parsed) how = "reportCancelled";
+      }
+    }
+    if (!parsed || !parsed.length) {
+      toast(tr(how === "reportCancelled" ? "toast.reportCancelled" : "toast.reportUnrecognized", { f: file.name }));
     } else {
-      reportTopics.push(...parsed);
+      reportTopics = reportTopics.filter(t => t.file !== file.name).concat(parsed);   // stesso file ricaricato: sostituisce
+      reportBooks.set(file.name, wb);
       dismissLanding();
-      toast(tr("toast.reportLoaded", { f: file.name, n: parsed.length }));
+      toast(tr("toast." + how, { f: file.name, n: parsed.length }));
     }
     updateIssuesBadge();
     setLeftTab("issues");
@@ -7470,8 +7745,12 @@ function renderReportSources() {
     const n = reportTopics.filter(t => t.file === fname).length;
     const chip = document.createElement("span");
     chip.className = "src-chip";
-    chip.innerHTML = `<span class="nm" title="${esc(fname)} · ${n} issues">${esc(fname)}</span><button class="src-x" title="${esc(tr("src.removeReport"))}">×</button>`;
-    chip.querySelector(".src-x").addEventListener("click", () => unloadReportFile(fname));
+    chip.innerHTML = `<span class="nm" title="${esc(fname)} · ${n} issues">${esc(fname)}</span>` +
+      (reportBooks.has(fname) ? `<button class="src-x src-map" title="${esc(tr("src.remapReport"))}">⚙</button>` : "") +   // colonne (v2.14.0)
+      `<button class="src-x" title="${esc(tr("src.removeReport"))}">×</button>`;
+    chip.querySelector(".src-x:not(.src-map)").addEventListener("click", () => unloadReportFile(fname));
+    const mp = chip.querySelector(".src-map");
+    if (mp) mp.addEventListener("click", () => remapReportFile(fname));
     box.appendChild(chip);
   }
 }
@@ -7479,6 +7758,7 @@ function unloadReportFile(fname) {
   const n = reportTopics.filter(t => t.file === fname).length;
   if (activeReport && activeReport.file === fname) { closeDetail(); clearHighlight(); }
   reportTopics = reportTopics.filter(t => t.file !== fname);
+  reportBooks.delete(fname);
   classeCache.clear();
   updateIssuesBadge(); renderSevChips(); renderReportList(); renderReportSources();
   if (statsOpen) { if (reportTopics.length) openReportStats(); else closeDetail(); }
@@ -9260,13 +9540,17 @@ function renderSevChips() {
 
 function renderReportList() {
   const list = $("reportList");
-  const q = $("reportSearch").value.trim().toLowerCase();
+  const qRaw = $("reportSearch").value.trim();
+  const q = qRaw.toLowerCase();
+  /* v2.13.1 — un GlobalId si cerca con le sue maiuscole: «…BwdRh» e «…BwdRH» sono elementi diversi */
+  const qGuid = SRCH.isIfcGuid(qRaw);
   list.innerHTML = "";
   const { list: base, hidden } = baseReports();
   const filtered = base.filter(t => {
     if (sevFilter.size && !sevFilter.has(t.sevKey)) return false;
     if (!q) return true;
-    return (t.name + " " + t.ruleset + " " + t.rule + " " + t.desc + " " + t.components.map(c => c.guid).join(" ")).toLowerCase().includes(q);
+    const hay = t.name + " " + t.ruleset + " " + t.rule + " " + t.desc + " " + t.components.map(c => c.guid).join(" ");
+    return qGuid ? hay.includes(qRaw) : hay.toLowerCase().includes(q);
   });
   $("repStats").textContent = reportTopics.length
     ? tr("rep.stats", { n: filtered.length, c: filtered.reduce((a, t) => a + t.components.length, 0) })
