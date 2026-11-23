@@ -1761,6 +1761,7 @@ input.cb-sw:hover,input.cb-sw:focus-visible{outline:2px solid var(--lime-deep);o
       <button id="btnAlign" class="btn-ico" style="display:none" aria-haspopup="true" aria-expanded="false" data-i18n-title="title.align" title="Scegli l'asse (alignment) da mostrare in rosso e apri il profilo"><svg class="al-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c5 0 6-12 10.5-12S18 11 21 11"/></svg><span data-i18n="btn.align">Asse</span><svg class="al-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <span class="tb-sep"></span>
       <label class="tgl"><input type="checkbox" id="tglIsolate"> <span data-i18n="tgl.isolate">Isola selezione</span></label>
+      <label class="tgl" id="tglSpacesWrap" style="display:none" data-i18n-title="title.spaces" title="Mostra i locali (IfcSpace) come volumi trasparenti: clic su un locale per nome, area e proprietà"><input type="checkbox" id="tglSpaces"> <span data-i18n="tgl.spaces">Locali</span></label>
       <label class="tgl" id="tglSnapWrap" style="display:none"><input type="checkbox" id="tglSnap" disabled> <span data-i18n="tgl.snap">Snapshot in sovrapposizione</span></label>
       </div>
       <div id="secHint" hidden><span class="sh-pick" data-i18n-html="secHint.pick"><kbd>Alt</kbd>+clic su una faccia: posiziona il piano</span><span class="sh-move" data-i18n-html="secHint.move"><kbd>Shift</kbd>+trascina: sposta il piano &nbsp;·&nbsp; <kbd>Alt</kbd>+clic: riposiziona &nbsp;·&nbsp; <kbd>Ctrl</kbd>+<kbd>Z</kbd>: annulla &nbsp;·&nbsp; <kbd>Esc</kbd>: togli</span></div>
@@ -1827,7 +1828,7 @@ input.cb-sw:hover,input.cb-sw:focus-visible{outline:2px solid var(--lime-deep);o
   <div class="lp-wrap">
     <div class="lp-hero">
       <div class="lp-copy">
-        <div class="lp-chip lp-in"><span class="pulse"></span><span><b>v2.12</b>&nbsp;·&nbsp;<span data-i18n="lp.chip">Nuovo: assembly selezionabili e schema IFC dei modelli</span></span></div>
+        <div class="lp-chip lp-in"><span class="pulse"></span><span><b>v2.13</b>&nbsp;·&nbsp;<span data-i18n="lp.chip">Nuovo: locali (IfcSpace) in 3D, trasparenti e selezionabili</span></span></div>
         <h1 class="lp-h1 lp-in" style="--d:.06s"><span data-i18n="lp.h1a">Esplora.</span><br><span data-i18n="lp.h1a2">Verifica.</span><br><span data-i18n="lp.h1b">Costruisci </span><span class="accent" data-i18n="lp.h1c">meglio.</span></h1>
         <p class="lp-sub lp-in" style="--d:.12s" data-i18n="lp.sub">Il viewer BIM per IFC e BCF. Visualizza i modelli, coordina le issue ed edita i parametri direttamente nel 3D.</p>
         <div class="lp-cta lp-in" style="--d:.18s">
@@ -1955,17 +1956,17 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
    bottone rispondeva ("Carica IFC non funziona più"). Con l'URL che cambia a
    ogni release il .js vecchio in cache non viene più usato. vendor/ resta
    senza versione: cambia solo quando si aggiornano three o web-ifc. */
-import { readLASHeader, parseLAS } from "./las.js?v=2.12.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
-import { parseE57, e57PointCount } from "./e57.js?v=2.12.0";           // studio import PointCloud (E57)
-import { parseIds, evaluateIds } from "./ids.js?v=2.12.0";             // feature Controlli IDS
-import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.12.0";  // feature QTO (v2.5.0)
+import { readLASHeader, parseLAS } from "./las.js?v=2.13.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
+import { parseE57, e57PointCount } from "./e57.js?v=2.13.0";           // studio import PointCloud (E57)
+import { parseIds, evaluateIds } from "./ids.js?v=2.13.0";             // feature Controlli IDS
+import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.13.0";  // feature QTO (v2.5.0)
 import { TriBvh, hardPair, clearancePair, penetrationPair, broadPhase, expandClassName, clashKey,
-         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.12.0";  // clash detection (v2.6.0) + distanze nuvola
+         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.13.0";  // clash detection (v2.6.0) + distanze nuvola
 import { makeCodebook, matchCodeProp, classifyElement, summarize as summarizeCodes, stubCsv,
-         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.12.0";  // studio verifica nuvola ↔ modello
-import * as SRCH from "./search.js?v=2.12.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
-import * as CAPS from "./caps.js?v=2.12.0";                            // tappi pieni delle sezioni (v2.10.2)
-import * as CBY from "./colorby.js?v=2.12.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
+         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.13.0";  // studio verifica nuvola ↔ modello
+import * as SRCH from "./search.js?v=2.13.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
+import * as CAPS from "./caps.js?v=2.13.0";                            // tappi pieni delle sezioni (v2.10.2)
+import * as CBY from "./colorby.js?v=2.13.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
 import * as WebIFC from "./vendor/web-ifc-api.js";
 
 /* ============================================================================
@@ -2068,7 +2069,7 @@ import * as WebIFC from "./vendor/web-ifc-api.js";
 /* ============================ stato globale ============================ */
 /* Lo stato è dichiarato NELLA sezione che lo usa (vedi indice); qui vivono solo
    le costanti trasversali a tutto il modulo. */
-const APP_VERSION = "2.12.0";
+const APP_VERSION = "2.13.0";
 const $ = (id) => document.getElementById(id);
 
 /* ============================ i18n IT/EN ============================ */
@@ -2346,7 +2347,7 @@ const STRINGS = {
     "navHelp": "Orbita: tasto sx &nbsp;·&nbsp; Pan: rotella premuta &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× clic rotella: zoom esteso",
     "drop.big": "Trascina qui i file IFC e BCF",
     "drop.small": "Oppure usa i pulsanti in alto. Clic su un elemento nel 3D per leggerne le proprietà, <kbd>Esc</kbd> per deselezionare. Doppio clic su un modello in elenco per inquadrarlo.",
-    "lp.chip": "Nuovo: assembly selezionabili e schema IFC dei modelli",
+    "lp.chip": "Nuovo: locali (IfcSpace) in 3D, trasparenti e selezionabili",
     "lp.h1a": "Esplora.", "lp.h1a2": "Verifica.", "lp.h1b": "Costruisci ", "lp.h1c": "meglio.",
     "lp.sub": "Il viewer BIM per IFC e BCF. Visualizza i modelli, coordina le issue ed edita i parametri direttamente nel 3D.",
     "lp.ctaIfc": "Carica IFC", "lp.ctaIfcSub": "Supporta IFC2x3, IFC4, IFC4x3",
@@ -2360,6 +2361,8 @@ const STRINGS = {
     "lp.guide": "Guida", "title.guide": "Apri la guida del viewer",
     "loading.init": "Inizializzazione…", "dragVeil": "Rilascia per caricare",
     "tgl.edges": "Spigoli", "tgl.isolate": "Isola selezione", "tgl.snap": "Snapshot in sovrapposizione",
+    "tgl.spaces": "Locali",
+    "title.spaces": "Mostra i locali (IfcSpace) come volumi trasparenti: clic su un locale per nome, area e proprietà",
     "btn.section": "Piano di sezione",
     "title.section": "Strumenti di sezione: piano su faccia o box di sezione",
     "btn.sectionBox": "Box di sezione",
@@ -2938,7 +2941,7 @@ const STRINGS = {
     "navHelp": "Orbit: left button &nbsp;·&nbsp; Pan: wheel pressed &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× wheel click: zoom to fit",
     "drop.big": "Drag IFC and BCF files here",
     "drop.small": "Or use the buttons above. Click an element in 3D to read its properties, <kbd>Esc</kbd> to deselect. Double-click a model in the list to frame it.",
-    "lp.chip": "New: selectable assemblies and the IFC schema of each model",
+    "lp.chip": "New: spaces (IfcSpace) in 3D, transparent and selectable",
     "lp.h1a": "Explore.", "lp.h1a2": "Review.", "lp.h1b": "Build ", "lp.h1c": "better.",
     "lp.sub": "The BIM viewer for IFC and BCF. Visualize models, coordinate issues and edit parameters right in the 3D view.",
     "lp.ctaIfc": "Upload IFC", "lp.ctaIfcSub": "Supports IFC2x3, IFC4, IFC4x3",
@@ -2952,6 +2955,8 @@ const STRINGS = {
     "lp.guide": "Guide", "title.guide": "Open the viewer guide",
     "loading.init": "Initializing…", "dragVeil": "Drop to load",
     "tgl.edges": "Edges", "tgl.isolate": "Isolate selection", "tgl.snap": "Snapshot overlay",
+    "tgl.spaces": "Spaces",
+    "title.spaces": "Show spaces (IfcSpace) as transparent volumes: click a space for its name, area and properties",
     "btn.section": "Section plane",
     "title.section": "Sectioning tools: plane on a face or section box",
     "btn.sectionBox": "Section box",
@@ -3382,6 +3387,31 @@ hlMaterial.onBeforeCompile = (sh) => {
   );
 };
 
+/* v2.13.0 — locali (IfcSpace): volumi azzurri semitrasparenti, senza spigoli, che non scrivono
+   la profondità (si vede attraverso). Le loro facce coincidono con quelle interne di muri e
+   solai: con il depth buffer logaritmico polygonOffset non vale, quindi lo stesso rimedio
+   dell'evidenziazione, vertici tirati verso la camera in spazio vista, ma quattro volte più
+   piccolo (0,05%): vince la complanarità (pavimento e muri del locale si tingono, una pianta in
+   sezione diventa una mappa dei locali) e a 100 m sposta di 5 cm, meno di un muro, quindi da
+   fuori i locali restano dietro i muri. L'evidenziazione (0,2%) vince comunque sopra. Un solo
+   materiale per tutti i modelli: accensione, velatura e sezioni si regolano in un punto. */
+const SPACE_OPACITY = 0.22;
+let spacesOn = false;   // strato «Locali» acceso (toolbar); spento a ogni apertura del viewer
+const spaceMaterial = new THREE.MeshLambertMaterial({
+  color: 0x4f9fd6, side: THREE.DoubleSide, transparent: true, opacity: SPACE_OPACITY, depthWrite: false
+});
+spaceMaterial.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace(
+    "#include <project_vertex>",
+    "#include <project_vertex>\n\tmvPosition.xyz *= 0.9995;\n\tgl_Position = projectionMatrix * mvPosition;"
+  );
+};
+/* locale selezionato: arancio come ogni selezione ma velato, per non nascondere ciò che contiene */
+const hlSpaceMaterial = new THREE.MeshLambertMaterial({
+  color: 0xff6a2b, emissive: 0x8c2f0a, side: THREE.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false
+});
+hlSpaceMaterial.onBeforeCompile = hlMaterial.onBeforeCompile;
+
 function resize() {
   const w = vpEl.clientWidth, h = vpEl.clientHeight;
   if (!w || !h) return;
@@ -3802,7 +3832,8 @@ function warmupRender(onlyModel) {
 /* ================== caricamento robusto: helper (v2.6.1) ================== */
 /* Prodotti da streammare: tutti gli IfcProduct meno aperture e spazi (che
    StreamAllMeshes non emette: ripescarli li renderebbe come solidi pieni),
-   meno gli id esclusi o già processati. Ordine di enumerazione dello schema. */
+   meno gli id esclusi o già processati. Ordine di enumerazione dello schema.
+   v2.13.0 — gli spazi si caricano a parte (spaceProducts), nello strato «Locali». */
 function streamableProducts(api, modelID, streamedEids, excluded) {
   const skip = new Set(excluded);
   for (const t of [WebIFC.IFCOPENINGELEMENT, WebIFC.IFCSPACE]) {
@@ -3817,6 +3848,17 @@ function streamableProducts(api, modelID, streamedEids, excluded) {
     const id = it.get(i);
     if (!streamedEids.has(id) && !skip.has(id)) out.push(id);
   }
+  return out;
+}
+/* v2.13.0 — locali da streammare a parte: gli IfcSpace (StreamMeshes li emette se chiesti per
+   id, StreamAllMeshes no), meno gli esclusi preventivi. Vanno in bucket propri, non fra gli
+   elementi: vedi la passata dei locali in buildModel. */
+function spaceProducts(api, modelID, excluded) {
+  const out = [];
+  try {
+    const it = api.GetLineIDsWithType(modelID, WebIFC.IFCSPACE, true);
+    for (let i = 0; i < it.size(); i++) { const id = it.get(i); if (!excluded.has(id)) out.push(id); }
+  } catch (e) { /* tipo assente nello schema del file */ }
   return out;
 }
 
@@ -4133,6 +4175,7 @@ async function buildModel(data, name) {
   const model = {
     name, modelID, api, uid: ++modelUidCounter,
     meshes: [], edges: [], elemCount: 0, visible: true,
+    spaceMeshes: [], spaceEids: new Set(),   // locali (IfcSpace) con geometria, fuori da meshes (v2.13.0)
     mModelIfc, A: A.clone(), unitFactor, angleFactor, geoInfo: describeGeoref(geo), ifcHeader,
     aggIdx: null,            // assembly: genitore/parti via IfcRelAggregates fra elementi (v2.12.0), lazy
     guidByExpress: new Map(), expressByGuid: new Map(), typeByExpress: new Map(),
@@ -4144,6 +4187,8 @@ async function buildModel(data, name) {
   };
 
   const buckets = new Map();
+  const spaceBuckets = new Map();   // v2.13.0 — locali: bucket unico, fuori da model.meshes
+  let spacePass = false;            // true durante la passata dei locali (streamCb li smista)
   const mFlat = new THREE.Matrix4(), mMap = new THREE.Matrix4();
   /* TrueNorth è un metadato cartografico (direzione del Nord rispetto agli assi del
      progetto): applicarlo come rotazione attorno a (0,0) ha senso solo con coordinate
@@ -4178,7 +4223,9 @@ async function buildModel(data, name) {
   const streamCb = (mesh) => {
     const eid = mesh.expressID;
     if (streamedEids.has(eid)) return;   // già processato in un tentativo precedente
-    if (!model.guidByExpress.has(eid)) {
+    /* i locali non entrano nell'universo degli elementi (guidByExpress): Cerca, IDS, computi,
+       clash e Colora restano come prima */
+    if (!spacePass && !model.guidByExpress.has(eid)) {
       try {
         const line = curApi.GetLine(curMid, eid);
         const gid = line && line.GlobalId ? line.GlobalId.value : null;
@@ -4206,7 +4253,8 @@ async function buildModel(data, name) {
         }
       }
       mMap.multiplyMatrices(mModelIfc, mFlat);
-      appendToBucket(buckets, pg, verts, idx, eid, mMap);
+      if (spacePass) appendToBucket(spaceBuckets, pg, verts, idx, eid, mMap, "space");
+      else appendToBucket(buckets, pg, verts, idx, eid, mMap);
       if (geom.delete) geom.delete();
     }
     streamedEids.add(eid);
@@ -4214,6 +4262,10 @@ async function buildModel(data, name) {
   const skippedEids = [];
   const MAX_SKIP = 8;   // oltre: il problema non è il singolo elemento, inutile insistere
   let partial = false;
+  /* istanza fresca sugli stessi byte, con le stesse semplificazioni (recupero e passata dei locali) */
+  const reopen = async () => { curApi = null; curApi = await takeIfcApi(); curMid = curApi.OpenModel(data, {});
+    try { truncateBoolBombs(curApi, curMid, preBombs); } catch (e) { /* stessi byte, stessi WriteLine: se è riuscita al primo giro riesce anche qui */ }
+    if (voidBombs.length) neutralizeVoidBombs(curApi, curMid, voidBombs); };
   _perfPhase("stream");
   try {
     /* v2.8.4 — streaming SEMPRE a blocchi (prima: StreamAllMeshes in un colpo solo,
@@ -4240,9 +4292,6 @@ async function buildModel(data, name) {
     api = null; model.api = null;   // l'istanza morta (heap fino a 4 GB) deve poter essere garbage-collected
     showLoading(tr("load.recover", { f: name }));
     await tick();
-    const reopen = async () => { curApi = null; curApi = await takeIfcApi(); curMid = curApi.OpenModel(data, {});
-      try { truncateBoolBombs(curApi, curMid, preBombs); } catch (e) { /* stessi byte, stessi WriteLine: se è riuscita al primo giro riesce anche qui */ }
-      if (voidBombs.length) neutralizeVoidBombs(curApi, curMid, voidBombs); };
     await reopen();
     const queue = streamableProducts(curApi, curMid, streamedEids, preExcluded);
     /* A blocchi, NON in un colpo solo: StreamMeshes processa gli id nell'ordine interno
@@ -4277,6 +4326,27 @@ async function buildModel(data, name) {
       showLoading(tr("load.recover", { f: name }));
       await tick();
     }
+  }
+  /* v2.13.0 — passata dei locali, dopo gli elementi e sull'istanza viva: stessa callback e
+     stessa catena di trasformazione, ma i bucket sono i loro (spaceBuckets). Un abort qui non
+     deve costare il modello: si riapre l'istanza (servirà alle proprietà) e si rinuncia ai
+     soli locali. Dopo un caricamento parziale non si insiste. */
+  const spaceIds = partial ? [] : spaceProducts(curApi, curMid, preExcluded);
+  if (spaceIds.length) {
+    spacePass = true;
+    try {
+      let lastYield = performance.now();
+      for (let pos = 0; pos < spaceIds.length; pos += 256) {
+        curApi.StreamMeshes(curMid, spaceIds.slice(pos, pos + 256), streamCb);
+        if (performance.now() - lastYield > 1200) { await loadYield(); lastYield = performance.now(); }
+      }
+    } catch (eSp) {
+      console.warn(`[APE Viewer] ${name}: locali (IfcSpace) non caricati — ${(eSp && eSp.message) || eSp}`);
+      spaceBuckets.clear();
+      api = null; model.api = null;
+      await reopen();
+    }
+    spacePass = false;
   }
   model.api = curApi; model.modelID = curMid;   // il recupero può aver sostituito l'istanza
   /* diagnostica unificata degli esclusi (preventivi e reattivi), sull'istanza viva */
@@ -4340,6 +4410,28 @@ async function buildModel(data, name) {
       mesh.userData.edgeFullGeom = mesh.userData.edgeVisGeom = edge.geometry;
     }
   }
+  /* v2.13.0 — locali: una mesh per modello col materiale condiviso, niente spigoli, accesa solo
+     con «Locali». Stesso userData delle mesh degli elementi (range per expressID, index pieno e
+     visibile), così picking, evidenziazione e «Nascondi elemento» funzionano senza rami a parte;
+     space: true la distingue dove serve. */
+  for (const b of spaceBuckets.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(b.pos.slice(0, b.len), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(b.nor.slice(0, b.len), 3));
+    g.setIndex(new THREE.BufferAttribute(b.ind.slice(0, b.indLen), 1));
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, spaceMaterial);
+    mesh.renderOrder = 1;
+    mesh.visible = spacesOn;
+    mesh.userData = { model, space: true, ranges: b.ranges, fullRanges: b.ranges, fullIndex: g.index,
+                      visRanges: b.ranges, visIndex: g.index, cull: null,
+                      edgeObj: null, edgeFullGeom: null, edgeVisGeom: null };
+    rootGroup.add(mesh);
+    model.spaceMeshes.push(mesh);
+    for (const r of b.ranges) model.spaceEids.add(r.expressID);
+  }
+  if (model.spaceEids.size) console.info(`[APE Viewer] ${name}: ${model.spaceEids.size} locali (IfcSpace) nello strato «Locali»`);
   /* v2.6.1 — federazioni con sistemi di coordinate misti: se il modello atterra lontano
      dall'origine condivisa (primo vertice del primo modello) il fit iniziale inquadra il
      vuoto e il float32 quantizza i vertici (scatti di decimetri a migliaia di km):
@@ -4386,9 +4478,10 @@ function _bucketGrow(arr, len, add) {
   out.set(arr.subarray(0, len));
   return out;
 }
-function appendToBucket(buckets, pg, verts, idx, expressID, mMap) {
+/* fixedKey (v2.13.0): un bucket solo qualunque sia il colore (i locali hanno un materiale loro) */
+function appendToBucket(buckets, pg, verts, idx, expressID, mMap, fixedKey) {
   const c = pg.color;
-  const key = c.x.toFixed(3) + "_" + c.y.toFixed(3) + "_" + c.z.toFixed(3) + "_" + c.w.toFixed(3);
+  const key = fixedKey || (c.x.toFixed(3) + "_" + c.y.toFixed(3) + "_" + c.z.toFixed(3) + "_" + c.w.toFixed(3));
   let b = buckets.get(key);
   if (!b) {
     b = { color: new THREE.Color(c.x, c.y, c.z), opacity: c.w,
@@ -4628,6 +4721,7 @@ function toggleModelVisibility(m) {
   m.visible = !m.visible;
   for (const mesh of m.meshes) mesh.visible = m.visible;
   for (const ed of m.edges) ed.visible = m.visible && edgesOn;
+  for (const sm of m.spaceMeshes) sm.visible = m.visible && spacesOn;   // locali (v2.13.0)
   if (_diffOnVisibility) _diffOnVisibility();   // confronto: niente colore su un modello spento
   if (_colorOnVisibility) _colorOnVisibility(); // Colora: occhi della legenda
   capsSchedule();   // tappi delle sezioni: un modello spento non lascia le sue facce (v2.10.2)
@@ -4657,7 +4751,7 @@ function setElementsHidden(model, eids, hidden) {
     }
   }
   if (!touch.size) return;
-  for (const mesh of model.meshes) {
+  for (const mesh of [...model.meshes, ...model.spaceMeshes]) {   // anche un locale si nasconde (v2.13.0)
     if (!mesh.userData.fullRanges.some(r => touch.has(r.expressID))) continue;
     _rebuildMeshVisibility(model, mesh);
   }
@@ -4838,7 +4932,8 @@ function hideUnselected() {
   for (const m of models) {
     const keep = selByModel.get(m);
     const rest = new Set();
-    for (const mesh of m.meshes) for (const r of mesh.userData.fullRanges) {
+    /* locali compresi solo se lo strato è acceso: spenti non si vedono e non vanno contati */
+    for (const mesh of spacesOn ? [...m.meshes, ...m.spaceMeshes] : m.meshes) for (const r of mesh.userData.fullRanges) {
       if (!keep || !keep.has(r.expressID)) rest.add(r.expressID);
     }
     if (!rest.size) continue;
@@ -4905,6 +5000,7 @@ function renderModelList() {
   const list = $("modelList");
   list.innerHTML = "";
   selTreeRows.clear();
+  _updateSpacesToggle();   // «Locali» compare solo se un modello caricato ne ha (v2.13.0)
   if (!models.length) {
     list.innerHTML = `<div class="empty-note">${tr("empty.noModels")}</div>`;
     renderC2mBlock(); renderC2dBlock();      // i blocchi spariscono con l'ultimo modello
@@ -5048,6 +5144,10 @@ function removeModel(model) {
     const ud = mesh.userData;
     for (const g of new Set([ud.edgeVisGeom, ud.edgeFullGeom])) if (g && ud.edgeObj && g !== ud.edgeObj.geometry) g.dispose();
   }
+  for (const sm of model.spaceMeshes) {   /* locali (v2.13.0): il materiale è condiviso, resta */
+    rootGroup.remove(sm);
+    sm.geometry.dispose();
+  }
   if (model.alignObjs) {                     // v1.9.7 — rimuovi gli overlay alignment del modello
     for (const o of model.alignObjs) {
       rootGroup.remove(o.line);
@@ -5180,7 +5280,8 @@ function ensureTree(model) {
     }
     const node = {
       eid,
-      label: unwrap(line.Name) || unwrap(line.LongName) || typeNameOf(line),
+      /* v2.13.0 — numero e nome: nei locali Revit Name è il numero (1.01), LongName il nome (Ufficio) */
+      label: spatialLabel(unwrap(line.Name), unwrap(line.LongName)) || typeNameOf(line),
       typeName: typeNameOf(line),
       children: spatialKids.map(buildNode).filter(Boolean),
       classes: makeClasses(elemPool)
@@ -5233,6 +5334,7 @@ function nodeGeoIds(node) {
 function selectSpatialNode(model, node, row) {
   aggPick = null;   // selezione dall'albero: nessuna parte cliccata verso cui scendere
   const ids = nodeGeoIds(node);
+  if (spacesOn && model.spaceEids.has(node.eid)) ids.unshift(node.eid);   // il locale stesso, con ciò che contiene (v2.13.0)
   buildHighlight(ids.map(id => ({ model, eid: id })));
   if (node.eid > 0) showElementDetail(model, node.eid); /* pset di IfcProject/IfcSite/Storey */
   if (row) { row.classList.add("sel"); selTreeRows.add(row); }
@@ -5557,6 +5659,74 @@ function allBaseMeshes() {
   return out;
 }
 
+/* ============================ locali (v2.13.0) ============================
+   Gli IfcSpace hanno mesh proprie (model.spaceMeshes), fuori da model.meshes e quindi da tutto
+   ciò che scorre allBaseMeshes() o m.meshes: clash, tappi e sezione 2D, Colora, confronto,
+   inquadrature, verifica nuvola, perno e zoom sotto il cursore. Entrano solo dove servono: clic,
+   doppio clic e tasto destro (pickHit), evidenziazione, «Nascondi elemento», sezioni (materiale). */
+function shownSpaceMeshes() {
+  const out = [];
+  if (spacesOn) for (const m of models) for (const sm of m.spaceMeshes) if (sm.visible) out.push(sm);
+  return out;
+}
+/* primo hit del raggio (già impostato) su elementi visibili e locali accesi, saltando le parti
+   tagliate dalle sezioni. Una faccia di locale complanare a quella colpita (il pavimento sotto la
+   pianta in sezione, il muro visto da dentro la stanza) vince: a schermo è la tinta del locale a
+   stare davanti (spaceMaterial), e senza questa regola il pareggio lo deciderebbe l'arrotondamento. */
+function pickHit() {
+  const hits = raycaster.intersectObjects(allBaseMeshes().filter(m => m.visible).concat(shownSpaceMeshes()), false);
+  const h = firstUnclippedHit(hits);
+  if (!h || h.object.userData.space) return h;
+  for (const o of hits) {
+    if (o.distance > h.distance + 1e-3) break;
+    if (o.object.userData.space && firstUnclippedHit([o])) return o;
+  }
+  return h;
+}
+function setSpacesOn(on) {
+  spacesOn = !!on;
+  for (const m of models) for (const sm of m.spaceMeshes) sm.visible = spacesOn && m.visible;
+  $("tglSpaces").checked = spacesOn;
+  /* spegnendo, un locale selezionato non deve lasciare la sua evidenza arancio in scena */
+  if (!spacesOn && hlItems && hlItems.some(it => it.model.spaceEids.has(it.eid))) {
+    const rest = hlItems.filter(it => !it.model.spaceEids.has(it.eid));
+    if (rest.length) buildHighlight(rest); else clearHighlight();
+  }
+}
+function _updateSpacesToggle() {
+  const any = models.some(m => m.spaceMeshes.length);
+  $("tglSpacesWrap").style.display = any ? "" : "none";
+  if (!any && spacesOn) setSpacesOn(false);
+}
+$("tglSpaces").addEventListener("change", (e) => setSpacesOn(e.target.checked));
+/* Hook per la QA dei locali (come __apeCullQA): NON è API pubblica. */
+window.__apeSpacesQA = {
+  stats: () => ({
+    on: spacesOn, opacity: spaceMaterial.opacity, clip: (spaceMaterial.clippingPlanes || []).length,
+    models: models.map(m => ({ spaces: m.spaceEids.size, meshes: m.spaceMeshes.length, visible: m.spaceMeshes.map(s => s.visible),
+      inMeshes: m.meshes.some(x => x.userData.space), inGuid: [...m.spaceEids].some(e => m.guidByExpress.has(e)),
+      hidden: [...m.spaceEids].filter(e => m.hiddenEids.has(e)).length,
+      drawnTris: m.spaceMeshes.reduce((a, s) => a + s.geometry.index.count / 3, 0) })),
+    sel: hlItems ? hlItems.map(it => it.eid) : [], spaceHl: hlGroup.children.filter(c => c.material === hlSpaceMaterial).length,
+    detail: curDetail ? curDetail.eid : null
+  }),
+  /* centro del locale eid (primo modello che lo ha) in pixel CSS del canvas, per simulare un clic */
+  screenOf: (eid, dy = 0) => {
+    for (const m of models) for (const sm of m.spaceMeshes) {
+      const r = sm.userData.fullRanges.find(x => x.expressID === eid);
+      if (!r) continue;
+      const box = new THREE.Box3(), p = new THREE.Vector3(), a = sm.geometry.getAttribute("position"), ix = sm.userData.fullIndex.array;
+      for (let i = r.start * 3; i < (r.start + r.count) * 3; i++) box.expandByPoint(p.fromBufferAttribute(a, ix[i]));
+      const c = box.getCenter(new THREE.Vector3()); c.y += dy;
+      camera.updateMatrixWorld(true);
+      const v = c.project(camera), rc = renderer.domElement.getBoundingClientRect();
+      return [rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - (v.y + 1) / 2) * rc.height];
+    }
+    return null;
+  },
+  ids: () => models.flatMap(m => [...m.spaceEids])
+};
+
 function computeGlobalBox() {
   const box = new THREE.Box3();
   for (const m of models) {
@@ -5772,7 +5942,8 @@ function buildHighlight(items) {
   rootGroup.updateMatrixWorld(true);
   const wp = new THREE.Vector3();
 
-  for (const mesh of allBaseMeshes()) {
+  /* v2.13.0 — anche i locali accesi: un locale selezionato si tinge d'arancio velato (hlSpaceMaterial) */
+  for (const mesh of allBaseMeshes().concat(shownSpaceMeshes())) {
     const set = byModel.get(mesh.userData.model);
     if (!set) continue;
     /* livello vis (v2.11.2): anche un elemento fuori dalle sezioni si evidenzia e si inquadra */
@@ -5794,7 +5965,7 @@ function buildHighlight(items) {
       g.setAttribute("position", pos);
       g.setAttribute("normal", mesh.geometry.getAttribute("normal"));
       g.setIndex(picked);
-      const hm = new THREE.Mesh(g, hlMaterial);
+      const hm = new THREE.Mesh(g, mesh.userData.space ? hlSpaceMaterial : hlMaterial);
       hm.renderOrder = 2;
       hlGroup.add(hm);
     }
@@ -5820,6 +5991,7 @@ function applyIsolate() {
     mesh.material.needsUpdate = true;
   }
   edgeMaterial.opacity = dim ? 0.05 : 0.45 * (0.35 + 0.65 * gf);
+  spaceMaterial.opacity = dim ? 0.05 : SPACE_OPACITY * gf;   /* locali: si velano col resto (v2.13.0) */
   _capsStyle();   /* i tappi delle sezioni si velano come il modello (v2.10.2) */
   if (_diffOnIsolate) _diffOnIsolate(dim);   // confronto: isolando, la colorazione per stato si spegne
 }
@@ -5998,8 +6170,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   /* modalità piano: Alt+clic posiziona il piano sulla faccia; clic e Ctrl+clic selezionano come
      sempre (v2.10.4: prima ogni clic spostava il piano e col piano acceso non si selezionava) */
   if (typeof SECPL !== "undefined" && SECPL.on && e.altKey) { _spPickFaceFromRay(); return; }
-  const visible = allBaseMeshes().filter(m => m.visible);
-  const hit = firstUnclippedHit(raycaster.intersectObjects(visible, false));
+  const hit = pickHit();   // elementi visibili + locali accesi (v2.13.0)
   if (!hit) {
     if (e.ctrlKey || e.metaKey) return;   // Ctrl+clic nel vuoto: la selezione additiva resta
     /* clic nel vuoto (o solo su geometria ritagliata dalle sezioni): deseleziona.
@@ -6105,7 +6276,7 @@ function expressFromFace(mesh, faceIndex) {
 renderer.domElement.addEventListener("dblclick", (e) => {
   setNdcFromClient(mouseNdc, e.clientX, e.clientY);
   raycaster.setFromCamera(mouseNdc, camera);
-  const hit = firstUnclippedHit(raycaster.intersectObjects(allBaseMeshes().filter(m => m.visible), false));
+  const hit = pickHit();
   if (!hit) return;
   const eid = expressFromFace(hit.object, hit.faceIndex);
   if (eid === null) return;
@@ -6483,11 +6654,17 @@ function unwrap(v) {
   return String(v);
 }
 
+/* «1.01 · Ufficio»: Name e LongName insieme se diversi (locali, piani), altrimenti quello che c'è */
+function spatialLabel(name, longName) {
+  if (name && longName && longName !== name) return name + " · " + longName;
+  return name || longName || "";
+}
 function getElementInfo(model, eid) {
-  const info = { name: "", globalId: "", typeName: "", objectType: "", psets: [], typePsets: [], typeLabel: "" };
+  const info = { name: "", globalId: "", typeName: "", objectType: "", longName: "", psets: [], typePsets: [], typeLabel: "" };
   try {
     const line = model.api.GetLine(model.modelID, eid);
     info.name = unwrap(line.Name);
+    info.longName = unwrap(line.LongName);   // solo elementi spaziali: nome del locale (v2.13.0)
     info.globalId = unwrap(line.GlobalId);
     info.objectType = unwrap(line.ObjectType);
     try { info.typeName = model.api.GetNameFromTypeCode ? model.api.GetNameFromTypeCode(line.type) : ""; } catch (e) {}
@@ -10131,12 +10308,13 @@ function showElementDetail(model, eid) {
   const schemaChip = !hdr.schema ? "" : `<button class="schema-chip" title="${esc(tr("minfo.chip", { s: hdr.schema, mvd: hdr.mvd ? " · " + hdr.mvd : "" }))}">${esc(hdr.schema)}</button>`;
   let html = `
     <span class="d-status" style="background:var(--st-other)">${esc(info.typeName)}</span>
-    <div class="d-title">${esc(info.name || tr("el.noName"))}</div>
+    <div class="d-title">${esc(spatialLabel(info.name, info.longName) || tr("el.noName"))}</div>
     ${aggCrumbs}
     ${detailFlash ? `<div class="edit-flash">${esc(detailFlash)}</div>` : ""}
     <dl class="d-grid">
       <dt>GlobalId</dt><dd>${esc(info.globalId)}</dd>
       <dt>${tr("el.model")}</dt><dd>${esc(model.name)}${schemaChip}</dd>
+      ${info.longName ? `<dt>LongName</dt><dd>${esc(info.longName)}</dd>` : ""}
       ${info.objectType ? `<dt>ObjectType</dt><dd>${esc(info.objectType)}</dd>` : ""}
       <dt>ExpressID</dt><dd>#${eid}</dd>
     </dl>
@@ -12082,8 +12260,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   /* picking elemento (identico alla logica del clic sinistro) */
   setNdcFromClient(mouseNdc, e.clientX, e.clientY);
   raycaster.setFromCamera(mouseNdc, camera);
-  const visible = allBaseMeshes().filter(m => m.visible);
-  const hit = firstUnclippedHit(raycaster.intersectObjects(visible, false));
+  const hit = pickHit();
 
   let hitData = null;
   if (hit) {
@@ -12398,6 +12575,8 @@ function _applyClipping() {
     for (const ed of m.edges)    { ed.material.clippingPlanes   = planes; ed.material.needsUpdate = true; }
   }
   hlMaterial.clippingPlanes = planes; hlMaterial.needsUpdate = true;
+  /* locali (v2.13.0): materiali condivisi, tagliati come gli elementi ma senza tappi */
+  for (const mt of [spaceMaterial, hlSpaceMaterial]) { mt.clippingPlanes = planes; mt.needsUpdate = true; }
   /* Le nuvole si clippano ESATTAMENTE come l'IFC (semipiano): dopo il taglio si vedono
      TUTTI i punti del lato tenuto. La fetta sottile PC_SLAB resta solo per la proiezione
      nel disegno 2D (computeSection2D), non per la resa 3D. */
