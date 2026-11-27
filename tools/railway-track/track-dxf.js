@@ -24,6 +24,10 @@
      come 3DSOLID uno per uno, traverse «F» come INSERT del blocco della
      traversa, rotaie come quelle dei binari, aghi, controrotaie e ballast
      come 3DSOLID; XDATA coi Pset «bearer», «rail» e «turnout».
+   - Cuore (0.6.5): il getto del cuore monoblocco come blocco coi suoi pezzi
+     (zampe di lepre, punta, corpo, base: un 3DSOLID ciascuno), inserito una
+     volta nella PMC, in «BP - Cuori»: in AutoCAD è un oggetto solo, coi Pset
+     «turnout».
    - Layer per binario e componente («BP - Rotaie»), colori come nella vista.
    - I dati viaggiano in XDATA «VIEWIFC» su ogni oggetto: nome, classe IFC,
      poi ogni Pset del modello del progetto come { nome Pset, coppie nome →
@@ -31,23 +35,23 @@
      passo per Civil 3D li farà diventare property set.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.4";
-import * as TC from "./track-core.js?v=0.6.4";
+import * as K from "./track-catalog.js?v=0.6.6";
+import * as TC from "./track-core.js?v=0.6.6";
 import { TYPES } from "../common/pset-core.js?v=1.1.0";
 import { solidSAT, dxfSolids } from "../common/dxf-solids.js?v=1.1.0";
 
 /* nomi di partenza (la pagina li passa nella sua lingua) */
 export const DXF_LABELS = {
   lRails: "Rotaie", lSleepers: "Traverse", lCribs: "Intasi", lBallast: "Ballast", lAxis: "Asse", lPrj: "Progetto e sito",   // layer
-  lBearers: "Traversoni", lToRails: "Rotaie dei deviatoi", lBlades: "Aghi e controrotaie",
+  lBearers: "Traversoni", lToRails: "Rotaie dei deviatoi", lBlades: "Aghi e controrotaie", lFrogs: "Cuori",
   railL: "Rotaia sinistra", railR: "Rotaia destra", sleeper: "Traversa", crib: "Intaso", ballast: "Ballast", site: "Sito",   // oggetti
-  bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F",
+  bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F", frog: "Cuore",
   left: "S", right: "D", bSec: "sezione tipo", bSc: "supercompattato", bwSleeper: "a filo traverse", bwCrest: "alla quota della cresta",
   fallBoth: "a schiena d'asino", fallL: "a una falda verso sinistra", fallR: "a una falda verso destra",
 };
 /* colori ACI (R2000 non ha i colori veri): rotaie grigio chiaro, traverse quasi bianche, ballast e intasi bruni; nei
    deviatoi rotaie ambra, aghi e controrotaie rame, traversoni paglierini */
-const ACI = { rails: 9, sleepers: 254, cribs: 37, ballast: 35, axis: 1, prj: 7, toRails: 42, blades: 32, bearers: 51 };
+const ACI = { rails: 9, sleepers: 254, cribs: 37, ballast: 35, axis: 1, prj: 7, toRails: 42, blades: 32, bearers: 51, frogs: 30 };
 export const XDATA_APP = "VIEWIFC";
 
 /**
@@ -57,13 +61,13 @@ export const XDATA_APP = "VIEWIFC";
  *         turnouts?: [{ at (indice in tracks del corretto), ...track-switch turnoutExport, rails: [{ track (nome), s0, T,
  *           ...track-core railPieces }] }] (come per l'IFC; le rotaie col loro binario T) }
  * → { parts (DXF a pezzi), size, n: { tracks, rails, sleepers, cribs, ballast, blocks, faces, axes, points, turnouts,
- *     bearers, blades, checks }, warn: [testi] }
+ *     bearers, blades, checks, frogs }, warn: [testi] }
  */
 export function trackDxf(job) {
   const lb = { ...DXF_LABELS, ...(job.labels || {}) }, railChord = job.railChord || 0.002;
   const w = dxfSolids({ insunits: 6 });
   w.appid(XDATA_APP);
-  const n = { tracks: 0, rails: 0, sleepers: 0, cribs: 0, ballast: 0, blocks: 0, faces: 0, axes: 0, points: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0 }, warn = new Set();
+  const n = { tracks: 0, rails: 0, sleepers: 0, cribs: 0, ballast: 0, blocks: 0, faces: 0, axes: 0, points: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0, frogs: 0 }, warn = new Set();
   const sat = (mesh, opt) => {
     const r = solidSAT(mesh, opt);
     for (const x of r.warn) warn.add(x);
@@ -159,6 +163,7 @@ export function trackDxf(job) {
       rails: w.layer(`${tk.name} - ${lb.lToRails}`, ACI.toRails), blades: w.layer(`${tk.name} - ${lb.lBlades}`, ACI.blades),
       bearers: w.layer(`${tk.name} - ${lb.lBearers}`, ACI.bearers), ballast: w.layer(`${tk.name} - ${lb.lBallast}`, ACI.ballast),
     };
+    if (t.frog) L.frogs = w.layer(`${tk.name} - ${lb.lFrogs}`, ACI.frogs);
     const vals = TC.psetValues("turnout", t.vals), cx = { name: t.vals.main, turnout: t.vals.name }, mm = (v) => Math.round(v * 1000);
     const solid = (m, layer, name, cls, kind, v) => { const s = sat(m); w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer, xdata: xd(name, cls, kind, v) }); };
     n.turnouts++;
@@ -170,9 +175,18 @@ export function trackDxf(job) {
     }
     for (const b of t.blades || []) { solid(b, L.blades, b.which === "straight" ? lb.bladeS : lb.bladeC, "IfcRail.BLADE", "turnout", vals); n.blades++; }
     for (const c of t.checks || []) { solid(c, L.blades, lb.check + " · " + ((c.which === "main" ? t.vals.main : t.vals.branch) || ""), "IfcRail.CHECKRAIL", "turnout", vals); n.checks++; }
+    // cuore (0.6.5): un blocco per cuore coi pezzi del getto attorno alla PMC, inserito lì
+    if (t.frog) {
+      const o = t.frog.pmc, ents = t.frog.parts.map((p) => ({ t: "3dsolid", sat: sat({ pos: Float64Array.from(p.pos, (v, i) => v - o[i % 3]), idx: p.idx }, { origin: [0, 0, 0] }).lines, layer: "0" }));
+      // nome del blocco in ASCII: un nome con caratteri scritti «\U+» (il «·» del nome del deviatoio) AutoCAD non lo
+      // riconosce, e l'AUDIT cancellava l'INSERT
+      const block = w.block(`${lb.frog} ${n.frogs + 1} ${t.vals.key} ${t.vals.side}`.replace(/[^\x20-\x7e]/g, "-"), ents);
+      w.model.push({ t: "insert", block, o, x: [1, 0, 0], z: [0, 0, 1], layer: L.frogs, xdata: xd(lb.frog, "IfcTrackElement.FROG", "turnout", vals) });
+      n.frogs++;
+    }
     for (const b of t.bearers || []) {
       const pos = [], idx = [];
-      TC.pushBox(pos, idx, b.c, b.ax[0], b.ax[1], b.len, b.w, b.z0, b.z0 + b.h);
+      TC.pushBoxFrame(pos, idx, b.o, b.x, b.y, b.z, b.len, b.w, b.h);
       solid({ pos, idx }, L.bearers, lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""), "IfcTrackElement.SLEEPER", "bearer", TC.psetValues("bearer", { ...b, type: `${lb.bearer} ${mm(b.w)} × ${mm(b.h)}` }, cx));
       n.bearers++;
     }

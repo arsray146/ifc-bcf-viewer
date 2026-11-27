@@ -39,6 +39,9 @@
      fra i traversoni (IfcCourse .BALLASTBED., col volume in Qto). Pset
      «turnout» sul deviatoio e su aghi, controrotaie e ballast; «bearer» su
      traversoni e «F»; «rail» sulle rotaie.
+   - Cuore (0.6.5): il getto del cuore monoblocco, un IfcTrackElement .FROG.
+     coi suoi pezzi a facce (zampe di lepre, punta, corpo, base), al posto
+     delle due rotaie che si incrociano; Pset «turnout».
    - Pset: job.resolve(kind, valori) → Pset risolti (modulo comune
      pset-core.js col modello del progetto); valori da track-core psetValues.
      I valori uguali si scrivono una volta (IfcPropertySingleValue e
@@ -47,8 +50,8 @@
      (origine E, N).
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.4";
-import * as TC from "./track-core.js?v=0.6.4";
+import * as K from "./track-catalog.js?v=0.6.6";
+import * as TC from "./track-core.js?v=0.6.6";
 import { stepValue } from "../common/pset-core.js?v=1.1.0";
 import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.23.2";
 
@@ -57,6 +60,7 @@ export const IFC_LABELS = {
   site: "Sito", railway: "Armamento ferroviario", track: "Binario", railL: "Rotaia sinistra", railR: "Rotaia destra", sleeper: "Traversa", ballast: "Ballast", crib: "Intaso",
   part: "tratto", steel: "Acciaio", concrete: "Calcestruzzo armato precompresso", stone: "Pietrisco", offset: "Offset dall'asse ricevuto",
   turnout: "Deviatoio", bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F",
+  frog: "Cuore", derived: "ricavato da",
   left: "S", right: "D", bSec: "sezione tipo", bSc: "supercompattato", bwSleeper: "a filo traverse", bwCrest: "alla quota della cresta", fallBoth: "a schiena d'asino", fallL: "a una falda verso sinistra", fallR: "a una falda verso destra",
 };
 /* colori come nella vista (rotaie grigio chiaro, traverse chiare, ballast scuro; nei deviatoi rotaie in acciaio ambrato,
@@ -70,8 +74,8 @@ const RGB = { rail: [0.706, 0.729, 0.753], sleeper: [0.933, 0.918, 0.878], balla
  *   resolve?: (kind, valori) → [{ name, props: [{ name, type, value }] }]  (senza: niente Pset propri),
  *   tracks: [{ name, T (binario del motore), gauge, align (scrivere l'IfcAlignment), parts (track-core trackPieces) }],
  *   turnouts?: [{ at (indice in tracks del corretto), name, desc, fs, ...track-switch turnoutExport (vals, bearers, plain,
- *     slab, blades, checks), rails: [{ track (nome), s0, ...track-core railPieces }] }]
- * } → { text (STEP), n: { tracks, rails, sleepers, ballast, cribs, aligns, segs, psets, turnouts, bearers, blades, checks } }
+ *     slab, blades, checks, frog), rails: [{ track (nome), s0, ...track-core railPieces }] }]
+ * } → { text (STEP), n: { tracks, rails, sleepers, ballast, cribs, aligns, segs, psets, turnouts, bearers, blades, checks, frogs } }
  */
 export function trackIfc(job) {
   const L = [];
@@ -81,7 +85,7 @@ export function trackIfc(job) {
   const R = (x, d = 6) => stepReal(x, d), S = stepStr, lb = { ...IFC_LABELS, ...(job.labels || {}) };
   const O = job.origin || { x: 0, y: 0 };
   const date = job.date || new Date();
-  const n = { tracks: 0, rails: 0, sleepers: 0, ballast: 0, cribs: 0, aligns: 0, segs: 0, psets: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0 };
+  const n = { tracks: 0, rails: 0, sleepers: 0, ballast: 0, cribs: 0, aligns: 0, segs: 0, psets: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0, frogs: 0 };
 
   // --- progetto (come la Trazione elettrica)
   const org = e(`IFCORGANIZATION($,'viewifc.com',$,$,$)`);
@@ -349,11 +353,19 @@ export function trackIfc(job) {
       mats.steel.push(el); inT.push(el); n.checks++;
       psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
     }
-    // traversoni: il rettangolo estruso in su dalla base, x lungo il traversone; numero del piano di posa nel Tag
+    // cuore (0.6.5): il getto, un elemento coi suoi pezzi a facce; nel tipo il disegno RFI (o da quale è ricavato)
+    if (t.frog) {
+      const items = t.frog.parts.map((p) => styled(faceSet(p.pos, p.idx, O.x, O.y, 5), "toPart"));
+      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.frog)},${S(chainage(t.frog.sta))},${S(t.frog.fs || lb.derived + " " + t.frog.ref)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "Tessellation")}))`)},$,.FROG.)`);
+      mats.steel.push(el); inT.push(el); n.frogs++;
+      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+    }
+    // traversoni: il rettangolo estruso dalla base lungo la normale al piano delle rotaie del corretto (0.6.6: inclinati con la
+    // sopraelevazione), x lungo il traversone; numero del piano di posa nel Tag
     if (t.bearers && t.bearers.length && !BEARERT.ty) BEARERT.ty = e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(lb.bearer)},${S(lb.concrete)},$,$,$,$,$,.SLEEPER.)`);
     for (const b of t.bearers || []) {
       const ty = `${lb.bearer} ${mm(b.w)} × ${mm(b.h)}`, solid = styled(e(`IFCEXTRUDEDAREASOLID(${rect(b.len, b.w)},${a0},${Z},${R(b.h, 4)})`), "bearer");
-      const bpl = LP(tpl, A3(P3(b.c[0] - O.x, b.c[1] - O.y, b.z0), Z, D3(b.ax[0], b.ax[1], 0)));
+      const bpl = LP(tpl, A3(P3(b.o[0] - O.x, b.o[1] - O.y, b.o[2]), D3(...b.z), D3(...b.x)));
       const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""))},${S(chainage(b.sta))},${S(ty)},${bpl},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([solid], "SweptSolid")}))`)},${S(String(b.n ?? ""))},.SLEEPER.)`);
       BEARERT.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
       psetsOf("bearer", TC.psetValues("bearer", { ...b, type: ty }, { name: main, turnout: t.vals.name }), el);

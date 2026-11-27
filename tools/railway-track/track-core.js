@@ -48,7 +48,7 @@
    sovrappongono e il volume del ballast è quello vero.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.4";
+import * as K from "./track-catalog.js?v=0.6.6";
 
 export const GAUGE_HALF = C.GAUGE_HALF;                 // 0,7175
 export const GAUGE_DEPTH = 0.014;                        // lo scartamento si misura 14 mm sotto il piano di rotolamento
@@ -743,6 +743,14 @@ export function railPieces(T, arm, ranges, opt = {}) {
 export function pushBox(pos, idx, c, ax, ay, len, w, z0, z1) {
   const nx = -ay, ny = ax, h = len / 2, k = w / 2, b = pos.length / 3;
   for (const z of [z0, z1]) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pos.push(c[0] + s * h * ax + t * k * nx, c[1] + s * h * ay + t * k * ny, z);
+  idx.push(b, b + 2, b + 1, b, b + 3, b + 2, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; idx.push(b + i, b + j, b + 4 + j, b + i, b + 4 + j, b + 4 + i); }
+}
+/* parallelepipedo con la terna (x, y, z) unitaria: base col centro in o, lungo len su x, largo w su y, alto h su z, in coda
+   a pos / idx come pushBox (0.6.6: i traversoni dei deviatoi appoggiati al piano inclinato delle rotaie del corretto) */
+export function pushBoxFrame(pos, idx, o, X, Y, Z, len, w, h) {
+  const b = pos.length / 3, hl = len / 2, hw = w / 2;
+  for (const d of [0, h]) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let j = 0; j < 3; j++) pos.push(o[j] + s * hl * X[j] + t * hw * Y[j] + d * Z[j]);
   idx.push(b, b + 2, b + 1, b, b + 3, b + 2, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7);
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; idx.push(b + i, b + j, b + 4 + j, b + i, b + 4 + j, b + 4 + i); }
 }
