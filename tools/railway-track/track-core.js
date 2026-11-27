@@ -48,7 +48,7 @@
    sovrappongono e il volume del ballast è quello vero.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.6";
+import * as K from "./track-catalog.js?v=0.6.7";
 
 export const GAUGE_HALF = C.GAUGE_HALF;                 // 0,7175
 export const GAUGE_DEPTH = 0.014;                        // lo scartamento si misura 14 mm sotto il piano di rotolamento
@@ -761,7 +761,11 @@ export function sleeperQty(type) {
 }
 /* i valori dei campi Pset (track-catalog PSET_FIELDS) di un oggetto. kind: «project» e «site» (0.4.1, sotto), «track» (x = tratti di trackPieces),
    «rail» (x = rotaia del tratto), «sleeper» (x = traversa), «ballast» (x = tratto). ctx = { name (binario), s0
-   (progressiva iniziale del file), L (lunghezza), part (il tratto, per rail / sleeper), lb: { left, right, bSec, bSc } } */
+   (progressiva iniziale del file), L (lunghezza), part (il tratto, per rail / sleeper), lb: { left, right, bSec, bSc,
+   steel, concrete, stone } }. 0.6.7: «prog» = la progressiva scritta come nelle tavole («20+871.420», di un tratto
+   «20+871.420 – 21+072.541»), «mat» = il materiale del pezzo (lb.steel, lb.concrete, lb.stone: i nomi degli IfcMaterial) */
+export const kmLabel = (v) => { const r = Math.round(v * 1000) / 1000, k = Math.floor(r / 1000 + 1e-9); return k + "+" + (r - 1000 * k).toFixed(3).padStart(7, "0"); };
+const kmRange = (a, b) => kmLabel(Math.min(a, b)) + " – " + kmLabel(Math.max(a, b));
 export function psetValues(kind, x, ctx = {}) {
   const s0 = ctx.s0 || 0, lb = ctx.lb || {}, p = ctx.part;
   // 0.4.1: progetto (x = [{ name, parts, L, s0 }] dei binari esportati; ctx.name = progetto) e sito (x = { E, N }:
@@ -778,35 +782,43 @@ export function psetValues(kind, x, ctx = {}) {
   if (kind === "track") {
     const parts = x, rails = [...new Set(parts.map((q) => q.cfg.rail))], sls = [...new Set(parts.flatMap((q) => q.sleepers.map((s) => s.type)))];
     return {
-      track: ctx.name, from: s0, to: s0 + ctx.L, length: ctx.L, rail: rails.map((r) => K.RAILS[r].label).join(", "), sleeper: sls.map((t) => K.SLEEPERS[t].label).join(", "),
+      track: ctx.name, from: s0, to: s0 + ctx.L, length: ctx.L, prog: kmRange(s0, s0 + ctx.L), rail: rails.map((r) => K.RAILS[r].label).join(", "), sleeper: sls.map((t) => K.SLEEPERS[t].label).join(", "),
       nSl: parts.reduce((a, q) => a + q.sleepers.length, 0), vol: parts.reduce((a, q) => a + q.vol, 0),
       railKg: parts.reduce((a, q) => a + q.rails.reduce((b, r) => b + r.len * K.RAILS[r.rail].mass, 0), 0),
     };
   }
   if (kind === "rail") {
     const R = K.RAILS[x.rail];
-    return { track: ctx.name, part: p.i, from: s0 + p.u0, to: s0 + p.u1, length: x.len, side: x.side === "left" ? lb.left : lb.right, rail: R.label, kgm: R.mass, kg: x.len * R.mass, tilt: "1:" + Math.round(1 / RAIL_TILT) };
+    return { track: ctx.name, part: p.i, from: s0 + p.u0, to: s0 + p.u1, prog: kmRange(s0 + p.u0, s0 + p.u1), length: x.len, side: x.side === "left" ? lb.left : lb.right, rail: R.label, kgm: R.mass, kg: x.len * R.mass, tilt: "1:" + Math.round(1 / RAIL_TILT), mat: lb.steel ?? null };
   }
   if (kind === "sleeper") {
     const q = sleeperQty(x.type), o = x.pose.o;
-    return { track: ctx.name, part: p.i, num: x.k, sta: s0 + x.u, sleeper: K.SLEEPERS[x.type].label, pitch: x.pitch, E: o[0], N: o[1], zBase: o[2], cant: x.cant, volC: q.vol, kg: q.kg };
+    return { track: ctx.name, part: p.i, num: x.k, sta: s0 + x.u, prog: kmLabel(s0 + x.u), sleeper: K.SLEEPERS[x.type].label, pitch: x.pitch, E: o[0], N: o[1], zBase: o[2], cant: x.cant, volC: q.vol, kg: q.kg, mat: lb.concrete ?? null };
   }
   if (kind === "ballast") {
+    // 0.6.7: anche il ballast fra i traversoni di un deviatoio (x = { vol }; ctx.name = il corretto, ctx.turnout = il
+    // deviatoio, ctx.from / ctx.to = le sue progressive sul corretto): è ballast, coi campi che ha
+    if (ctx.turnout != null) {
+      const none = { part: null, nSl: null, volBed: null, volCrib: null, bottom: null, fall: null, crest: null, crestH: null, slope: null, depth: null, form: null, sub: null, sleeper: null, pitch: null, between: null, cutL: null, cutR: null };
+      return { ...none, track: ctx.name, turnout: ctx.turnout, from: ctx.from, to: ctx.to, length: ctx.to - ctx.from, prog: kmRange(ctx.from, ctx.to), vol: x.vol, mat: lb.stone ?? null };
+    }
     const c = x.cfg;
     return {
-      track: ctx.name, part: x.i, from: s0 + x.u0, to: s0 + x.u1, length: x.u1 - x.u0, nSl: x.sleepers.length, vol: x.vol, volBed: x.volBed, volCrib: x.volCrib,
+      track: ctx.name, part: x.i, from: s0 + x.u0, to: s0 + x.u1, prog: kmRange(s0 + x.u0, s0 + x.u1), length: x.u1 - x.u0, nSl: x.sleepers.length, vol: x.vol, volBed: x.volBed, volCrib: x.volCrib,
       bottom: c.bottom === "sc" ? lb.bSc : lb.bSec, fall: c.fall === "left" ? lb.fallL : c.fall === "right" ? lb.fallR : lb.fallBoth, crest: c.crest, crestH: c.crestH, slope: c.slope, depth: c.depth, form: c.form, sub: c.bottom === "sc" ? c.sub : null,
-      sleeper: K.SLEEPERS[c.sleeper].label, pitch: c.pitch, between: c.between === "crest" ? lb.bwCrest : lb.bwSleeper, cutL: c.cutL, cutR: c.cutR,
+      sleeper: K.SLEEPERS[c.sleeper].label, pitch: c.pitch, between: c.between === "crest" ? lb.bwCrest : lb.bwSleeper, cutL: c.cutL, cutR: c.cutR, turnout: null, mat: lb.stone ?? null,
     };
   }
-  // 0.6.4: il deviatoio (x = { name, key, side, fs, main, branch, sta, len, E, N, nB, nF, volC, vol, com }: track-switch
-  // turnoutExport) e un suo traversone o traversa «F» (x = { n, sta, len, type (etichetta), vol, kg, o }; ctx.name = il
-  // corretto, ctx.turnout = il deviatoio). bNum = il numero del piano di posa come sta nel disegno («490D», «F»)
+  // 0.6.4: il deviatoio (x = { name, key, side, fs, main, branch, sta, from, to, len, E, N, nB, nF, volC, vol, com }:
+  // track-switch turnoutExport) e un suo traversone o traversa «F» (x = { n, sta, len, type (etichetta), vol, kg, o };
+  // ctx.name = il corretto, ctx.turnout = il deviatoio). bNum = il numero del piano di posa come sta nel disegno
+  // («490D», «F»). 0.6.7: ctx.mat = il materiale del pezzo che porta i Pset del deviatoio (aghi, controrotaie e cuore in
+  // acciaio; il deviatoio, IfcRailwayPart, nessuno)
   if (kind === "turnout") {
-    return { turnout: x.name, track: x.main, toType: x.key, fs: x.fs, toSide: x.side, branch: x.branch, sta: x.sta, length: x.len, E: x.E, N: x.N, nBear: x.nB, nSl: x.nF, volC: x.volC, vol: x.vol, com: x.com };
+    return { turnout: x.name, track: x.main, toType: x.key, fs: x.fs, toSide: x.side, branch: x.branch, sta: x.sta, prog: x.from != null ? kmRange(x.from, x.to) : kmLabel(x.sta), length: x.len, E: x.E, N: x.N, nBear: x.nB, nSl: x.nF, volC: x.volC, vol: x.vol, com: x.com, mat: ctx.mat ?? null };
   }
   if (kind === "bearer") {
-    return { turnout: ctx.turnout, track: ctx.name, bNum: x.n != null && String(x.n) !== "" ? String(x.n) : null, sta: x.sta, sleeper: x.type, length: x.len, volC: x.vol, kg: x.kg, E: x.o[0], N: x.o[1], zBase: x.o[2] };
+    return { turnout: ctx.turnout, track: ctx.name, bNum: x.n != null && String(x.n) !== "" ? String(x.n) : null, sta: x.sta, prog: kmLabel(x.sta), sleeper: x.type, length: x.len, volC: x.vol, kg: x.kg, E: x.o[0], N: x.o[1], zBase: x.o[2], mat: lb.concrete ?? null };
   }
   return {};
 }

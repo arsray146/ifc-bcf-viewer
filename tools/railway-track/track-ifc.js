@@ -37,7 +37,9 @@
      .SLEEPER., tipo «Traversone»: estruso del rettangolo, numero del piano
      di posa nel Tag), le traverse «F» (il tipo della traversa) e il ballast
      fra i traversoni (IfcCourse .BALLASTBED., col volume in Qto). Pset
-     «turnout» sul deviatoio e su aghi, controrotaie e ballast; «bearer» su
+     «turnout» sul deviatoio e su aghi, controrotaie e cuore (0.6.7: col
+     materiale del pezzo, campo «mat»); «ballast» (0.6.7, prima «turnout»)
+     sul ballast fra i traversoni, col campo «turnout»; «bearer» su
      traversoni e «F»; «rail» sulle rotaie.
    - Cuore (0.6.5): il getto del cuore monoblocco, un IfcTrackElement .FROG.
      coi suoi pezzi a facce (zampe di lepre, punta, corpo, base), al posto
@@ -50,8 +52,8 @@
      (origine E, N).
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.6";
-import * as TC from "./track-core.js?v=0.6.6";
+import * as K from "./track-catalog.js?v=0.6.7";
+import * as TC from "./track-core.js?v=0.6.7";
 import { stepValue } from "../common/pset-core.js?v=1.1.0";
 import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.23.2";
 
@@ -346,19 +348,19 @@ export function trackIfc(job) {
     for (const b of t.blades || []) {
       const el = e(`IFCRAIL(${G()},${oh},${S(b.which === "straight" ? lb.bladeS : lb.bladeC)},$,${S(K.RAILS[b.rail] ? K.RAILS[b.rail].label : b.rail)},${here()},${tess(b, "toPart")},$,.BLADE.)`);
       mats.steel.push(el); inT.push(el); n.blades++;
-      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+      psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     for (const c of t.checks || []) {
       const el = e(`IFCRAIL(${G()},${oh},${S(lb.check + " · " + (c.which === "main" ? main : t.vals.branch || ""))},$,'UIC 33',${here()},${tess(c, "toPart")},$,.CHECKRAIL.)`);
       mats.steel.push(el); inT.push(el); n.checks++;
-      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+      psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     // cuore (0.6.5): il getto, un elemento coi suoi pezzi a facce; nel tipo il disegno RFI (o da quale è ricavato)
     if (t.frog) {
       const items = t.frog.parts.map((p) => styled(faceSet(p.pos, p.idx, O.x, O.y, 5), "toPart"));
       const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.frog)},${S(chainage(t.frog.sta))},${S(t.frog.fs || lb.derived + " " + t.frog.ref)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "Tessellation")}))`)},$,.FROG.)`);
       mats.steel.push(el); inT.push(el); n.frogs++;
-      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+      psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     // traversoni: il rettangolo estruso dalla base lungo la normale al piano delle rotaie del corretto (0.6.6: inclinati con la
     // sopraelevazione), x lungo il traversone; numero del piano di posa nel Tag
@@ -368,21 +370,21 @@ export function trackIfc(job) {
       const bpl = LP(tpl, A3(P3(b.o[0] - O.x, b.o[1] - O.y, b.o[2]), D3(...b.z), D3(...b.x)));
       const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""))},${S(chainage(b.sta))},${S(ty)},${bpl},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([solid], "SweptSolid")}))`)},${S(String(b.n ?? ""))},.SLEEPER.)`);
       BEARERT.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
-      psetsOf("bearer", TC.psetValues("bearer", { ...b, type: ty }, { name: main, turnout: t.vals.name }), el);
+      psetsOf("bearer", TC.psetValues("bearer", { ...b, type: ty }, { name: main, turnout: t.vals.name, lb }), el);
     }
     // traverse «F» del piano di posa: il tipo della traversa, come nei binari
     for (const q of t.plain || []) {
       const Ty = sleeperType(q.type), spl = LP(tpl, A3(P3(q.o[0] - O.x, q.o[1] - O.y, q.o[2]), D3(...q.z), D3(...q.x)));
       const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.plainF)},${S(chainage(q.sta))},${S(K.SLEEPERS[q.type].label)},${spl},${Ty.pds},'F',.SLEEPER.)`);
       Ty.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
-      psetsOf("bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, { name: main, turnout: t.vals.name }), el);
+      psetsOf("bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, { name: main, turnout: t.vals.name, lb }), el);
     }
     // ballast fra i traversoni
     if (t.slab) {
       const el = e(`IFCCOURSE(${G()},${oh},${S(lb.toBallast)},$,${S(lb.stone)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(t.slab.pos, t.slab.idx, O.x, O.y, 4), "ballast")], "Tessellation")}))`)},$,.BALLASTBED.)`);
       mats.stone.push(el); inT.push(el); n.ballast++;
       qto(el, "Qto_CourseBaseQuantities", [["IFCQUANTITYVOLUME", "Volume", t.slab.vol]]);
-      psetsOf("turnout", TC.psetValues("turnout", t.vals), el);
+      psetsOf("ballast", TC.psetValues("ballast", t.slab, { name: main, turnout: t.vals.name, from: t.vals.from, to: t.vals.to, lb }), el);   // 0.6.7: è ballast
     }
     if (inT.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G()},${oh},$,$,(${inT.join(",")}),${tp})`);
   }

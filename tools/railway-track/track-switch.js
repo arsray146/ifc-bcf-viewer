@@ -49,9 +49,9 @@
    è inclinato come le rotaie del corretto.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.6";
-import * as TC from "./track-core.js?v=0.6.6";
-import * as TO from "./track-turnouts.js?v=0.6.6";
+import * as K from "./track-catalog.js?v=0.6.7";
+import * as TC from "./track-core.js?v=0.6.7";
+import * as TO from "./track-turnouts.js?v=0.6.7";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -702,7 +702,7 @@ export function frogSolids(T, to) {
 /* il deviatoio pezzo per pezzo per l'IFC e il DXF (coordinate del mondo). T = il corretto, so = turnoutSolids,
    parts = aghi e controrotaie (bladeSolids + checkSolids, [] se il deviato non parte dal G.E.), info = { name (del
    deviatoio, per i Pset), main, branch (nomi dei binari), frog (frogSolids, 0.6.5; senza: niente cuore) }.
-   → { vals (psetValues «turnout»), bearers: [{ …boxes, h, sta, vol, kg, o (centro della base) }], plain: [{ …plain,
+   → { vals (psetValues «turnout»; from / to = le progressive del corretto dove sta, 0.6.7), bearers: [{ …boxes, h, sta, vol, kg, o (centro della base) }], plain: [{ …plain,
        sta, vol, kg, type }], slab: { pos, idx, vol } | null, blades: [{ which: "straight" | "curved", T, side, rail,
        u0, u1, pos, idx, len }], checks: [{ which: "main" | "branch", T, side, u0, u1, pos, idx, len }], frog: { parts,
        vol, pmc, sta (progressiva della PMC), len (dal giunto di punta a quello di tallone), cast (lunghezza del getto),
@@ -720,7 +720,8 @@ export function turnoutExport(T, to, so, parts = [], info = {}, plainType = "RFI
   const checks = parts.filter((p) => p.which === "main" || p.which === "branch").map((p) => ({ ...p, len: len(p) }));
   const vals = {
     name: info.name || `${to.key} ${to.side}`, key: to.key, side: to.side, fs: g.fs, main: info.main ?? null, branch: info.branch ?? null,
-    sta: sta(0), len: g.cross ? g.back + g.len : g.len, E: F.x, N: F.y, nB: bearers.length, nF: plain.length, kind: g.cross ? g.kind : "S",
+    sta: sta(0), from: Math.min(sta(g.cross ? -g.back : 0), sta(g.len)), to: Math.max(sta(g.cross ? -g.back : 0), sta(g.len)),   // 0.6.7: dove sta sul corretto
+    len: g.cross ? g.back + g.len : g.len, E: F.x, N: F.y, nB: bearers.length, nF: plain.length, kind: g.cross ? g.kind : "S",
     volC: bearers.reduce((a, b) => a + b.vol, 0) + plain.reduce((a, p) => a + p.vol, 0), vol: slab ? slab.vol : 0, com: g.com ? g.com.i : null,
   };
   const fg = info.frog || null, frog = fg ? { parts: fg.parts, vol: fg.vol, pmc: fg.pmc, sta: sta(fg.at), len: fg.fr.len, cast: fg.fr.xEnd - fg.fr.c0, fs: fg.fr.fs, derived: fg.fr.derived, ref: fg.fr.ref } : null;

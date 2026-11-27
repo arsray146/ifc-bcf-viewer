@@ -9,7 +9,8 @@
    - Stessi oggetti dell'IFC (track-core trackPieces), in coordinate vere:
      - rotaia del tratto = un 3DSOLID: le sezioni vere del profilo ai capi
        degli estrusi dell'IFC (railSegments, entro 1 mm), unite da facce piane
-       (in sopraelevazione che cambia, triangoli);
+       (in sopraelevazione che cambia, triangoli); dalla 0.6.7 un 3DSOLID per
+       pezzo continuo, coi buchi dei deviatoi aperti come nell'IFC;
      - ballast del tratto = un 3DSOLID per letto (lo stesso solido a facce
        dell'IfcCourse);
      - traverse e intasi = INSERT di un blocco per tipo (intasi: tipo e
@@ -35,8 +36,8 @@
      passo per Civil 3D li farà diventare property set.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.6";
-import * as TC from "./track-core.js?v=0.6.6";
+import * as K from "./track-catalog.js?v=0.6.7";
+import * as TC from "./track-core.js?v=0.6.7";
 import { TYPES } from "../common/pset-core.js?v=1.1.0";
 import { solidSAT, dxfSolids } from "../common/dxf-solids.js?v=1.1.0";
 
@@ -48,6 +49,7 @@ export const DXF_LABELS = {
   bearer: "Traversone", bladeS: "Ago dritto", bladeC: "Ago curvo", check: "Controrotaia", toBallast: "Ballast fra i traversoni", plainF: "Traversa F", frog: "Cuore",
   left: "S", right: "D", bSec: "sezione tipo", bSc: "supercompattato", bwSleeper: "a filo traverse", bwCrest: "alla quota della cresta",
   fallBoth: "a schiena d'asino", fallL: "a una falda verso sinistra", fallR: "a una falda verso destra",
+  steel: "Acciaio", concrete: "Calcestruzzo armato precompresso", stone: "Pietrisco",   // materiali (campo Pset «mat», 0.6.7)
 };
 /* colori ACI (R2000 non ha i colori veri): rotaie grigio chiaro, traverse quasi bianche, ballast e intasi bruni; nei
    deviatoi rotaie ambra, aghi e controrotaie rame, traversoni paglierini */
@@ -130,12 +132,17 @@ export function trackDxf(job) {
     n.axes++;
     for (const p of parts) {
       const tag = multi ? " " + p.i : "", ctxP = { name: t.name, s0, L: Ltr, part: p, lb };
-      // rotaie: sezioni vere ai capi degli estrusi, unite da facce piane
+      // rotaie: sezioni vere ai capi degli estrusi, unite da facce piane; un 3DSOLID per pezzo continuo (0.6.7: sotto i
+      // deviatoi la rotaia del binario ha i buchi, e un solido solo li richiudeva sopra le rotaie e gli aghi del
+      // deviatoio; nell'IFC ogni estruso è a sé). La rotaia spezzata: ogni pezzo coi Pset del suo tratto e la sua lunghezza
       for (const r of p.rails) {
-        if (!r.segs.length) continue;
-        const s = railSolid(T, r);
-        w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer: L.rails, xdata: xd((r.side === "left" ? lb.railL : lb.railR) + tag, "IfcRail.RAIL", "rail", TC.psetValues("rail", r, ctxP)) });
-        n.rails++;
+        const runs = railRuns(r.segs);
+        for (const g of runs) {
+          const s = railSolid(T, { ...r, segs: g }), len = g.reduce((a, q) => a + q.len, 0);
+          const cx = runs.length > 1 ? { ...ctxP, part: { ...p, u0: g[0].u0, u1: g[g.length - 1].u1 } } : ctxP;
+          w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer: L.rails, xdata: xd((r.side === "left" ? lb.railL : lb.railR) + tag, "IfcRail.RAIL", "rail", TC.psetValues("rail", { ...r, segs: g, len }, cx)) });
+          n.rails++;
+        }
       }
       // ballast: un solido per letto, coi Pset del tratto
       for (const b of p.beds) {
@@ -164,7 +171,8 @@ export function trackDxf(job) {
       bearers: w.layer(`${tk.name} - ${lb.lBearers}`, ACI.bearers), ballast: w.layer(`${tk.name} - ${lb.lBallast}`, ACI.ballast),
     };
     if (t.frog) L.frogs = w.layer(`${tk.name} - ${lb.lFrogs}`, ACI.frogs);
-    const vals = TC.psetValues("turnout", t.vals), cx = { name: t.vals.main, turnout: t.vals.name }, mm = (v) => Math.round(v * 1000);
+    // Pset come nell'IFC (0.6.7): aghi, controrotaie e cuore col materiale; il ballast fra i traversoni è ballast
+    const vals = TC.psetValues("turnout", t.vals, { mat: lb.steel }), cx = { name: t.vals.main, turnout: t.vals.name, lb }, mm = (v) => Math.round(v * 1000);
     const solid = (m, layer, name, cls, kind, v) => { const s = sat(m); w.model.push({ t: "3dsolid", sat: s.lines, origin: s.origin, layer, xdata: xd(name, cls, kind, v) }); };
     n.turnouts++;
     for (const r of t.rails || []) {
@@ -194,17 +202,29 @@ export function trackDxf(job) {
       w.model.push({ t: "insert", block: sleeperBlock(q.type), o: q.o, x: q.x, z: q.z, layer: L.bearers, xdata: xd(lb.plainF, "IfcTrackElement.SLEEPER", "bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, cx)) });
       n.bearers++;
     }
-    if (t.slab) { solid(t.slab, L.ballast, lb.toBallast, "IfcCourse.BALLASTBED", "turnout", vals); n.ballast++; }
+    if (t.slab) { solid(t.slab, L.ballast, lb.toBallast, "IfcCourse.BALLASTBED", "ballast", TC.psetValues("ballast", t.slab, { ...cx, from: t.vals.from, to: t.vals.to })); n.ballast++; }
   }
   const parts = w.parts();
   return { parts, size: parts.reduce((a, p) => a + p.length, 0), n, warn: [...warn] };
 
-  // una rotaia (r = { side, rail, segs }) del binario T come solido: le sezioni vere ai capi degli estrusi
+  // una rotaia (r = { side, rail, segs }, segs senza buchi: railRuns) del binario T come solido: le sezioni vere ai
+  // capi degli estrusi, unite dal primo all'ultimo
   function railSolid(T, r) {
     const pr = TC.railProfile(r.rail, r.side, railChord), us = [r.segs[0].u0, ...r.segs.map((g) => g.u1)], [ra, rb] = pr.ref;
     const rings = us.map((u) => { const R = TC.railFrame(T, u); return pr.pts.map(([a, b]) => TC.rf3(R, a + ra, b + rb)); });
     return sat(TC.sweepRings(rings, pr.pts));
   }
+}
+
+/* pezzi continui di una rotaia: i segs (track-core railSegments) spezzati dove uno parte oltre la fine del precedente
+   (i buchi dei deviatoi, track-core trackPieces railClip) → [[seg, …], …] */
+export function railRuns(segs, tol = 1e-6) {
+  const out = [];
+  for (const g of segs) {
+    const last = out[out.length - 1];
+    if (last && g.u0 - last[last.length - 1].u1 <= tol) last.push(g); else out.push([g]);
+  }
+  return out;
 }
 
 /* punti dell'asse: le progressive del binario al metro (e i capi degli elementi), alla quota della livelletta; tolti

@@ -685,7 +685,7 @@ const I18N = {
     "ix.fastFull": "Passo pieno ed esporta", "ix.fastAsIs": "Esporta così (10 m)",
     "dx.btn": "Esporta DXF", "dx.btnT": "Scarica un DXF coi solidi veri di rotaie, traverse e ballast e i Pset nei dati degli oggetti: AutoCAD e Civil 3D lo aprono, «Salva con nome» lo fa DWG",
     "dx.title": "Esporta i solidi in DXF (per il DWG)",
-    "dx.help": "Il DWG non si scrive nel browser: il DXF ha solidi veri (3DSOLID) che AutoCAD e Civil 3D aprono così come sono, poi «Salva con nome» lo fa DWG. Coordinate vere dei binari. Per tratto (senza tratti, uno al km) le due rotaie, un solido ciascuna con le sezioni vere entro 1 mm, e il ballast; traverse e intasi come blocchi, inseriti uno per uno. Un layer per binario e componente. L'asse di ogni binario è una polilinea 3D alla quota della livelletta e porta i Pset del binario; se il modello dà Pset al progetto e al sito, li portano due punti nell'origine del sito. I Pset del pannello Pset viaggiano nei dati estesi di ogni oggetto (XDATA «VIEWIFC»). I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello), sui suoi layer: traversoni (un solido ciascuno, col numero del piano di posa) e traverse «F», rotaie dei deviatoi, aghi e controrotaie, il cuore (un blocco coi pezzi del getto), ballast fra i traversoni. Il file è pesante: circa 16 MB per km di binario (il DWG salvato da AutoCAD circa 6).",
+    "dx.help": "Il DWG non si scrive nel browser: il DXF ha solidi veri (3DSOLID) che AutoCAD e Civil 3D aprono così come sono, poi «Salva con nome» lo fa DWG. Coordinate vere dei binari. Per tratto (senza tratti, uno al km) le due rotaie, un solido ciascuna con le sezioni vere entro 1 mm (dove un deviatoio le interrompe, un solido per pezzo), e il ballast; traverse e intasi come blocchi, inseriti uno per uno. Un layer per binario e componente. L'asse di ogni binario è una polilinea 3D alla quota della livelletta e porta i Pset del binario; se il modello dà Pset al progetto e al sito, li portano due punti nell'origine del sito. I Pset del pannello Pset viaggiano nei dati estesi di ogni oggetto (XDATA «VIEWIFC»). I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello), sui suoi layer: traversoni (un solido ciascuno, col numero del piano di posa) e traverse «F», rotaie dei deviatoi, aghi e controrotaie, il cuore (un blocco coi pezzi del getto), ballast fra i traversoni. Il file è pesante: circa 16 MB per km di binario (il DWG salvato da AutoCAD circa 6).",
     "dx.busy": "Scrivo il DXF…", "dx.done": "DXF esportato: {f} — {r} rotaie, {s} traverse, {t} deviatoi con {tb} traversoni, {b} solidi di ballast, {c} intasi, {mb} MB.", "dx.fail": "DXF non esportato: {m}",
     "dx.lRails": "Rotaie", "dx.lSleepers": "Traverse", "dx.lCribs": "Intasi", "dx.lBallast": "Ballast", "dx.lAxis": "Asse", "dx.lPrj": "Progetto e sito", "dx.lBearers": "Traversoni", "dx.lToRails": "Rotaie dei deviatoi", "dx.lBlades": "Aghi e controrotaie", "dx.lFrogs": "Cuori",
     "ifc.site": "Sito", "ifc.railway": "Armamento ferroviario", "ifc.track": "Binario", "ifc.railL": "Rotaia sinistra", "ifc.railR": "Rotaia destra", "ifc.sleeper": "Traversa", "ifc.ballast": "Ballast", "ifc.crib": "Intaso",
@@ -700,7 +700,7 @@ const I18N = {
     "pw.noName": "Pset senza nome: non si scrive.", "pw.stdPrefix": "I nomi Pset_ e Qto_ sono dei Pset standard di buildingSMART: per un Pset proprio usa un altro prefisso.", "pw.noKinds": "Non si applica a nessun oggetto.",
     "pw.dupSet": "Un altro Pset con lo stesso nome sugli stessi oggetti.", "pw.dupProp": "Proprietà con lo stesso nome di un'altra.", "pw.noKey": "Scegli il campo.", "pw.badConst": "Il valore fisso non è del tipo IFC scelto.",
     "pk.project": "Progetto", "pk.site": "Sito", "pk.track": "Binario", "pk.rail": "Rotaia", "pk.sleeper": "Traversa", "pk.ballast": "Ballast", "pk.turnout": "Deviatoio", "pk.bearer": "Traversone",
-    "pf.turnout": "Deviatoio", "pf.toType": "Tipo di deviatoio", "pf.fs": "Disegno RFI", "pf.toSide": "Mano", "pf.branch": "Binario deviato o incrociato", "pf.nBear": "Traversoni", "pf.bNum": "Numero nel piano di posa", "pf.com": "Interasse della comunicazione",
+    "pf.turnout": "Deviatoio", "pf.toType": "Tipo di deviatoio", "pf.fs": "Disegno RFI", "pf.toSide": "Mano", "pf.branch": "Binario deviato o incrociato", "pf.nBear": "Traversoni", "pf.bNum": "Numero nel piano di posa", "pf.com": "Interasse della comunicazione", "pf.prog": "Progressiva in km", "pf.mat": "Materiale",
     "pf.prj": "Progetto", "pf.nTr": "Binari", "pf.track": "Binario", "pf.part": "Tratto", "pf.from": "Progressiva iniziale", "pf.to": "Progressiva finale", "pf.length": "Lunghezza", "pf.side": "Lato", "pf.rail": "Rotaia", "pf.kgm": "Massa per metro (kg/m)", "pf.kg": "Massa (kg)", "pf.railKg": "Massa delle rotaie (kg)", "pf.tilt": "Inclinazione",
     "pf.sleeper": "Traversa", "pf.pitch": "Passo", "pf.num": "Numero", "pf.sta": "Progressiva", "pf.E": "Est", "pf.N": "Nord", "pf.zBase": "Quota della base", "pf.cant": "Sopraelevazione", "pf.volC": "Volume di calcestruzzo", "pf.nSl": "Traverse",
     "pf.vol": "Volume del ballast", "pf.volBed": "Volume del letto", "pf.volCrib": "Volume degli intasi", "pf.bottom": "Fondo", "pf.crest": "Cresta dal fianco della rotaia", "pf.crestH": "Cresta sopra la traversa", "pf.slope": "Scarpa", "pf.depth": "Fondo sotto la livelletta", "pf.form": "Pendenza del fondo", "pf.sub": "Sub-ballast",
@@ -874,7 +874,7 @@ const I18N = {
     "ix.fastFull": "Full step and export", "ix.fastAsIs": "Export as is (10 m)",
     "dx.btn": "Export DXF", "dx.btnT": "Download a DXF with true solids for rails, sleepers and ballast and the Psets in the objects' data: AutoCAD and Civil 3D open it, «Save as» makes it a DWG",
     "dx.title": "Export the solids to DXF (for DWG)",
-    "dx.help": "DWG cannot be written in the browser: the DXF holds true solids (3DSOLID) that AutoCAD and Civil 3D open as they are, then «Save as» makes it a DWG. True track coordinates. Per section (without sections, one per km) the two rails, one solid each with the true sections within 1 mm, and the ballast; sleepers and cribs as blocks, inserted one by one. One layer per track and component. Each track's alignment is a 3D polyline at the track level and carries the track's Psets; if the template gives Psets to the project and the site, two points at the site origin carry them. The Psets of the Psets panel travel in each object's extended data (XDATA «VIEWIFC»). Turnouts go with the track of their main line (or with the diverging track, if only that one is exported), on its layers: bearers (one solid each, with the layout number) and «F» sleepers, turnout rails, switch blades and check rails, the crossing (a block with the parts of the casting), ballast between the bearers. The file is heavy: about 16 MB per km of track (the DWG saved by AutoCAD about 6).",
+    "dx.help": "DWG cannot be written in the browser: the DXF holds true solids (3DSOLID) that AutoCAD and Civil 3D open as they are, then «Save as» makes it a DWG. True track coordinates. Per section (without sections, one per km) the two rails, one solid each with the true sections within 1 mm (where a turnout breaks them, one solid per piece), and the ballast; sleepers and cribs as blocks, inserted one by one. One layer per track and component. Each track's alignment is a 3D polyline at the track level and carries the track's Psets; if the template gives Psets to the project and the site, two points at the site origin carry them. The Psets of the Psets panel travel in each object's extended data (XDATA «VIEWIFC»). Turnouts go with the track of their main line (or with the diverging track, if only that one is exported), on its layers: bearers (one solid each, with the layout number) and «F» sleepers, turnout rails, switch blades and check rails, the crossing (a block with the parts of the casting), ballast between the bearers. The file is heavy: about 16 MB per km of track (the DWG saved by AutoCAD about 6).",
     "dx.busy": "Writing the DXF…", "dx.done": "DXF exported: {f} — {r} rails, {s} sleepers, {t} turnouts with {tb} bearers, {b} ballast solids, {c} cribs, {mb} MB.", "dx.fail": "DXF not exported: {m}",
     "dx.lRails": "Rails", "dx.lSleepers": "Sleepers", "dx.lCribs": "Cribs", "dx.lBallast": "Ballast", "dx.lAxis": "Alignment", "dx.lPrj": "Project and site", "dx.lBearers": "Bearers", "dx.lToRails": "Turnout rails", "dx.lBlades": "Blades and check rails", "dx.lFrogs": "Crossings",
     "ifc.site": "Site", "ifc.railway": "Railway track", "ifc.track": "Track", "ifc.railL": "Left rail", "ifc.railR": "Right rail", "ifc.sleeper": "Sleeper", "ifc.ballast": "Ballast", "ifc.crib": "Crib",
@@ -889,7 +889,7 @@ const I18N = {
     "pw.noName": "Pset without a name: not written.", "pw.stdPrefix": "Pset_ and Qto_ names belong to the buildingSMART standard sets: use another prefix for your own Pset.", "pw.noKinds": "It applies to no object.",
     "pw.dupSet": "Another Pset with the same name on the same objects.", "pw.dupProp": "Property with the same name as another.", "pw.noKey": "Choose the field.", "pw.badConst": "The fixed value is not of the chosen IFC type.",
     "pk.project": "Project", "pk.site": "Site", "pk.track": "Track", "pk.rail": "Rail", "pk.sleeper": "Sleeper", "pk.ballast": "Ballast", "pk.turnout": "Turnout", "pk.bearer": "Bearer",
-    "pf.turnout": "Turnout", "pf.toType": "Turnout type", "pf.fs": "RFI drawing", "pf.toSide": "Hand", "pf.branch": "Diverging or crossing track", "pf.nBear": "Bearers", "pf.bNum": "Layout number", "pf.com": "Crossover track spacing",
+    "pf.turnout": "Turnout", "pf.toType": "Turnout type", "pf.fs": "RFI drawing", "pf.toSide": "Hand", "pf.branch": "Diverging or crossing track", "pf.nBear": "Bearers", "pf.bNum": "Layout number", "pf.com": "Crossover track spacing", "pf.prog": "Chainage in km", "pf.mat": "Material",
     "pf.prj": "Project", "pf.nTr": "Tracks", "pf.track": "Track", "pf.part": "Section", "pf.from": "Start chainage", "pf.to": "End chainage", "pf.length": "Length", "pf.side": "Side", "pf.rail": "Rail", "pf.kgm": "Mass per metre (kg/m)", "pf.kg": "Mass (kg)", "pf.railKg": "Rail mass (kg)", "pf.tilt": "Inclination",
     "pf.sleeper": "Sleeper", "pf.pitch": "Spacing", "pf.num": "Number", "pf.sta": "Chainage", "pf.E": "Easting", "pf.N": "Northing", "pf.zBase": "Base level", "pf.cant": "Cant", "pf.volC": "Concrete volume", "pf.nSl": "Sleepers",
     "pf.vol": "Ballast volume", "pf.volBed": "Bed volume", "pf.volCrib": "Crib volume", "pf.bottom": "Bottom", "pf.crest": "Crest from the rail gauge face", "pf.crestH": "Crest above the sleeper", "pf.slope": "Side slope", "pf.depth": "Bottom below track level", "pf.form": "Bottom cross-fall", "pf.sub": "Sub-ballast",
@@ -960,15 +960,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
 import * as IO from "../railway-ocs/ocs-io.js?v=0.24.0";
-import * as TK from "./track-io.js?v=0.6.6";
-import * as CAT from "./track-catalog.js?v=0.6.6";
-import * as TC from "./track-core.js?v=0.6.6";
-import * as DS from "./track-design.js?v=0.6.6";
-import * as TO from "./track-turnouts.js?v=0.6.6";
-import * as SW from "./track-switch.js?v=0.6.6";
+import * as TK from "./track-io.js?v=0.6.7";
+import * as CAT from "./track-catalog.js?v=0.6.7";
+import * as TC from "./track-core.js?v=0.6.7";
+import * as DS from "./track-design.js?v=0.6.7";
+import * as TO from "./track-turnouts.js?v=0.6.7";
+import * as SW from "./track-switch.js?v=0.6.7";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 
-const TOOL_VERSION = "0.6.6";
+const TOOL_VERSION = "0.6.7";
 const $ = (id) => document.getElementById(id);
 let LANG = "it";
 function tr(k, vars) {
@@ -4469,7 +4469,7 @@ const IFCT = { label: "IfcLabel", text: "IfcText", identifier: "IfcIdentifier", 
 const fieldLabel = (k) => ({ prj: tr("pf.prj"), nTr: tr("pf.nTr"), track: tr("pf.track"), part: tr("pf.part"), from: tr("pf.from"), to: tr("pf.to"), length: tr("pf.length"), side: tr("pf.side"), rail: tr("pf.rail"), kgm: tr("pf.kgm"), kg: tr("pf.kg"), railKg: tr("pf.railKg"), tilt: tr("pf.tilt"),
   sleeper: tr("pf.sleeper"), pitch: tr("pf.pitch"), num: tr("pf.num"), sta: tr("pf.sta"), E: tr("pf.E"), N: tr("pf.N"), zBase: tr("pf.zBase"), cant: tr("pf.cant"), volC: tr("pf.volC"), nSl: tr("pf.nSl"),
   vol: tr("pf.vol"), volBed: tr("pf.volBed"), volCrib: tr("pf.volCrib"), bottom: tr("pf.bottom"), crest: tr("pf.crest"), crestH: tr("pf.crestH"), slope: tr("pf.slope"), depth: tr("pf.depth"), form: tr("pf.form"), sub: tr("pf.sub"),
-  turnout: tr("pf.turnout"), toType: tr("pf.toType"), fs: tr("pf.fs"), toSide: tr("pf.toSide"), branch: tr("pf.branch"), nBear: tr("pf.nBear"), bNum: tr("pf.bNum"), com: tr("pf.com") })[k] || k;
+  turnout: tr("pf.turnout"), toType: tr("pf.toType"), fs: tr("pf.fs"), toSide: tr("pf.toSide"), branch: tr("pf.branch"), nBear: tr("pf.nBear"), bNum: tr("pf.bNum"), com: tr("pf.com"), prog: tr("pf.prog"), mat: tr("pf.mat") })[k] || k;
 const kindLabel = (k) => ({ project: tr("pk.project"), site: tr("pk.site"), track: tr("pk.track"), rail: tr("pk.rail"), sleeper: tr("pk.sleeper"), ballast: tr("pk.ballast"), turnout: tr("pk.turnout"), bearer: tr("pk.bearer") })[k] || k;
 const warnText = (c) => ({ noName: tr("pw.noName"), stdPrefix: tr("pw.stdPrefix"), noKinds: tr("pw.noKinds"), dupSet: tr("pw.dupSet"), dupProp: tr("pw.dupProp"), noKey: tr("pw.noKey"), badConst: tr("pw.badConst") })[c] || c;
 /* il modello di partenza: un Pset per progetto e sito (0.4.1), binario, rotaia, traversa e ballast coi campi principali;
@@ -4655,7 +4655,7 @@ const ifcDialog = () => exportDialog("ifc"), dxfDialog = () => exportDialog("dxf
 async function exportIfc(o, step) {
   busy(tr("ix.busy")); await frame();
   try {
-    const X = await import("./track-ifc.js?v=0.6.6");
+    const X = await import("./track-ifc.js?v=0.6.7");
     const tpl = psetTpl();
     const sel = S.tracks.filter((t) => o.ids.includes(t.id));
     const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, gauge: (t.cant && t.cant.gauge) || 1.5, align: o.align, parts: piecesOf(t, step) }));
@@ -4678,7 +4678,7 @@ const dxfLabels = () => ({ ...ifcLabels(), lRails: tr("dx.lRails"), lSleepers: t
 async function exportDxf(o, step) {
   busy(tr("dx.busy")); await frame();
   try {
-    const X = await import("./track-dxf.js?v=0.6.6");
+    const X = await import("./track-dxf.js?v=0.6.7");
     const tpl = psetTpl();
     const sel = S.tracks.filter((t) => o.ids.includes(t.id));
     const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, parts: piecesOf(t, step) }));
