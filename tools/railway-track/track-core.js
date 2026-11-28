@@ -34,6 +34,10 @@
      Taglio verticale (cutL / cutR, 0.3.1): il ballast finisce con una parete
      verticale a quella distanza orizzontale dall'asse (muretti paraballast,
      muri: nel modello della commessa i tratti «…_Verticale»).
+     Fondo «none» (0.6.7): niente ballast né intasi (la massicciata esistente,
+     fuori dal progetto: binari esistenti a cui si cambiano rotaie, traverse o
+     sopraelevazione); rotaie e traverse restano dove sono. Lì il binario non
+     divide il ballast coi vicini.
    Sezione del ballast a 11 punti fissi (per estruderla, indici in BP): cresta
    sinistra, testata sinistra al piano fra le traverse, sotto la testata
    sinistra, sotto la testata destra, testata destra, cresta destra, punto
@@ -63,7 +67,7 @@ export const ARM_DEFAULT = {
   slope: 4 / 3,           // scarpa: orizzontale / verticale
   depth: 0.747,           // livelletta → fondo del ballast sull'asse del binario
   form: 0.03,             // pendenza trasversale del fondo
-  bottom: "section",      // "section" = sezione tipo | "sc" = supercompattato (+ sub)
+  bottom: "section",      // "section" = sezione tipo | "sc" = supercompattato (+ sub) | "none" = niente ballast (0.6.7)
   sub: 0.12,              // sopra il supercompattato: sub-ballast
   share: true,            // un ballast solo coi binari vicini
   between: "sleeper",     // fra due binari: "sleeper" = a filo traverse (RFI) | "crest" = alla quota della cresta
@@ -90,6 +94,8 @@ export function armAt(arm, u) {
   for (const k of ["cutL", "cutR"]) out[k] = Number(out[k]) > 0 ? Number(out[k]) : null;
   return out;
 }
+/* 0.6.7: il binario ha un fondo «none» (niente ballast) da qualche parte, suo o di un tratto */
+export const hasNoBallast = (arm) => !!arm && (arm.bottom === "none" || ((arm && arm.rows) || []).some((r) => r.bottom === "none"));
 /* capi dei tratti (per spezzare l'estrusione dove cambiano le regole) */
 export function armBreaks(arm, L) {
   const s = new Set();
@@ -175,7 +181,8 @@ export function sleeperPose(T, u, cfg) {
 
 /* ---- binari vicini ------------------------------------------------------------------------------------------------
    per ogni progressiva di us il binario più vicino a sinistra e a destra entro reach: { d (> 0), zIn } — la proiezione
-   cammina lungo l'indice dell'altro binario partendo da dove era (lineare nel numero di stazioni) */
+   cammina lungo l'indice dell'altro binario partendo da dove era (lineare nel numero di stazioni). 0.6.7: ix.noBal(u)
+   → true dove l'altro binario non ha ballast (fondo «none»): lì non è un vicino (il ballast non si divide) */
 export function neighborsAlong(T, us, others, reach = 8) {
   const out = us.map(() => ({ left: null, right: null }));
   for (const ix of others) {
@@ -203,6 +210,7 @@ export function neighborsAlong(T, us, others, reach = 8) {
       }
       const along = (f.x - g.x) * g.tx + (f.y - g.y) * g.ty;
       if (Math.abs(along) > 0.5) return;                    // oltre i capi dell'altro binario
+      if (ix.noBal && ix.noBal(uo)) return;                 // lì l'altro binario non ha ballast
       const lat = (g.x - f.x) * f.nx + (g.y - f.y) * f.ny, d = Math.abs(lat);
       if (!(d > 0.5 && d <= reach)) return;
       const side = lat > 0 ? "left" : "right", cur = out[i][side];
@@ -359,10 +367,16 @@ export function cribMesh(type, G) {
   return out;
 }
 /* intasi di un binario: uno fra ogni coppia di traverse vicine, a metà strada; [{ k (della traversa prima), u, G, type }]
-   (G arrotondato al mm). Non sopra un buco delle traverse (gap: lì l'intaso è quello del deviatoio) */
+   (G arrotondato al mm). Non sopra un buco delle traverse (gap: lì l'intaso è quello del deviatoio), né dove il fondo è
+   «none» (0.6.7: niente ballast) */
 export function cribStations(T, arm, ss = sleeperStations(T, arm)) {
-  const out = [];
-  for (let i = 0; i + 1 < ss.length; i++) if (!ss[i + 1].gap) out.push({ k: ss[i].k, u: (ss[i].u + ss[i + 1].u) / 2, G: Math.round((ss[i + 1].u - ss[i].u) * 1000) / 1000, type: ss[i].type });
+  const out = [], none = hasNoBallast(arm);
+  for (let i = 0; i + 1 < ss.length; i++) {
+    if (ss[i + 1].gap) continue;
+    const u = (ss[i].u + ss[i + 1].u) / 2;
+    if (none && armAt(arm, u).bottom === "none") continue;
+    out.push({ k: ss[i].k, u, G: Math.round((ss[i + 1].u - ss[i].u) * 1000) / 1000, type: ss[i].type });
+  }
   return out;
 }
 
@@ -507,7 +521,8 @@ export function railSolids(T, arm, step = 1, chord = 0.002, clip = null) {
   }
   return out;
 }
-/* solido del ballast del binario: [{ pos, idx, u0, u1 }] (spezzato dove cambiano traversa, cresta o fondo).
+/* solido del ballast del binario: [{ pos, idx, u0, u1 }] (spezzato dove cambiano traversa, cresta o fondo; niente
+   dove il fondo è «none», 0.6.7).
    opt.split = progressive a cui spezzarlo comunque (i capi dei tratti, per l'IFC); opt.tol > 0 = toglie le sezioni
    che l'interpolazione fra le vicine rifà entro tol (m) — per l'IFC: in rettifilo una sezione ogni tanto basta;
    opt.wallAt = i muri scelti (wallCuts), come in ballastSection */
@@ -529,6 +544,7 @@ export function ballastSolids(T, arm, step = 1, nbFn = null, scAt = null, ss = s
   const split = (opt.split || []).slice().sort((a, b) => a - b), partAt = (u) => split.filter((x) => x <= u + 1e-6).length;
   const key = (c, u) => [partAt(u), c.sleeper, c.crest, c.crestH, c.slope, c.depth, c.form, c.bottom, c.sub, c.between, c.cutL, c.cutR, c.fall].join("|");
   for (const run of runsBy(us, arm, key)) {
+    if (run.cfg.bottom === "none") continue;                // 0.6.7: massicciata esistente, fuori dal progetto
     let secs = run.us.map((u) => ballastSection(T, u, armAt(arm, Math.min(u + 1e-6, T.H.length)), nb ? nb[iOf.get(u)] : null, scAt, notchAt(u), opt.wallAt || null));
     // opt.capAt(E, N) → quota massima o null (F5, 0.6.2: sotto i deviatoi il ballast del binario non sale sopra il ballast
     // fra i traversoni): abbassa i punti della faccia di sopra, dalla cresta sinistra alla destra

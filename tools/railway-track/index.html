@@ -588,10 +588,11 @@ const I18N = {
     "to.devBadX": "Il binario {b} si scosta {d} mm dall'asse B dell'incrocio (a {x} m dal suo G.U. indietro): controlla tipo, lato e centro.", "to.devX": "Binario B", "to.devXV": "entro {d} mm dall'asse dell'incrocio",
     "to.planeX": "Sotto l'incrocio le rotaie del binario {b}, col profilo e la sopraelevazione del LandXML, stanno fino a {d} mm {w} il piano delle rotaie di A. Qui stanno nel piano di A e tornano alle loro quote dopo i giunti con un raccordo al 2 ‰: conviene correggere profilo o sopraelevazione di {b} nel LandXML.", "to.planeZ": "Sotto il deviatoio le rotaie del binario {b}, col profilo e la sopraelevazione del LandXML, stanno fino a {d} mm {w} il piano delle rotaie del corretto. Qui le rotaie del deviato e l'ago curvo stanno nel piano del corretto e tornano alle quote di {b} dopo i giunti d'uscita con un raccordo al 2 ‰: conviene correggere profilo o sopraelevazione di {b} nel LandXML.", "to.above": "sopra", "to.below": "sotto",
     "to.grp": "{l} {fs}", "to.grpK": "Gruppo", "to.grpV": "{l} ({fs}, interasse {i} m): {n} parti su {m}", "to.grpMiss": "Manca {k} {s}: aggiungila sul suo binario (il riconoscimento la trova coi binari della {l}).",
-    "ar.title": "Armamento", "ar.rail": "Rotaia", "ar.sleeper": "Traversa", "ar.pitch": "Passo", "ar.bottom": "Fondo del ballast", "ar.bSec": "sezione tipo", "ar.bSc": "supercompattato",
+    "ar.title": "Armamento", "ar.rail": "Rotaia", "ar.sleeper": "Traversa", "ar.pitch": "Passo", "ar.bottom": "Fondo del ballast", "ar.bSec": "sezione tipo", "ar.bSc": "supercompattato", "ar.bNone": "nessuno (massicciata esistente)",
     "ar.share": "Un ballast solo coi binari vicini, diviso a metà interasse", "ar.sec": "Sezione del ballast", "ar.crest": "Cresta", "ar.crestU": "m dal fianco interno della rotaia", "ar.crestH": "Sopra la traversa",
     "ar.slope": "Scarpa", "ar.slopeU": "orizz. / vert.", "ar.depth": "Fondo", "ar.depthU": "m sotto la livelletta, sull'asse", "ar.form": "Pendenza del fondo", "ar.sub": "Sub-ballast", "ar.subU": "m sopra il supercompattato", "ar.dflt": "dalla traversa",
     "ar.help": "Valori di partenza dalle sezioni tipo RFI (MdP Sez. III, Allegato A): cresta a 1,05 dal fianco interno della rotaia e 0,10 sopra la traversa, scarpa 4/3, fondo a 0,747 sotto la livelletta sull'asse, al 3 %. Rotaie, traverse e cresta ruotano con la sopraelevazione attorno alla rotaia interna; il fondo no.",
+    "ar.noneHelp": "Fondo «nessuno»: lì niente ballast né intasi, come su un binario esistente a cui si cambiano rotaie, traverse o sopraelevazione e la massicciata resta; rotaie e traverse restano dove sono. Lì il binario non divide il ballast col vicino.",
     "ar.scNone": "Fondo dal supercompattato, ma non ne è scelto nessuno: vale la sezione tipo. Sceglilo nella sezione Supercompattato.", "ar.scPart": "Dove il supercompattato manca (oltre 2 m dal suo bordo) vale la sezione tipo.",
     "ar.rows": "Tratti", "ar.hFrom": "da", "ar.hTo": "a", "ar.hSl": "traversa", "ar.hPitch": "passo", "ar.hBot": "fondo", "ar.same": "come il binario",
     "ar.hCutL": "taglio S", "ar.hCutR": "taglio D", "ar.between": "Fra i binari", "ar.bwS": "a filo traverse", "ar.bwC": "alla quota della cresta",
@@ -777,10 +778,11 @@ const I18N = {
     "to.devBadX": "Track {b} deviates {d} mm from the crossing's B axis ({x} m from its rear end joint): check type, side and centre.", "to.devX": "Track B", "to.devXV": "within {d} mm of the crossing axis",
     "to.planeX": "Under the crossing the rails of track {b}, with the profile and cant of the LandXML, lie up to {d} mm {w} the rail plane of A. Here they lie in the plane of A and return to their levels after the joints with a 2 ‰ ramp: the profile or cant of {b} in the LandXML should be corrected.", "to.planeZ": "Under the turnout the rails of track {b}, with the profile and cant of the LandXML, lie up to {d} mm {w} the rail plane of the main track. Here the diverging rails and the curved switch blade lie in the plane of the main track and return to the levels of {b} after the end joints with a 2 ‰ ramp: the profile or cant of {b} in the LandXML should be corrected.", "to.above": "above", "to.below": "below",
     "to.grp": "{l} {fs}", "to.grpK": "Group", "to.grpV": "{l} ({fs}, track spacing {i} m): {n} parts of {m}", "to.grpMiss": "{k} {s} is missing: add it on its track (recognition finds it with the tracks of the {l}).",
-    "ar.title": "Permanent way", "ar.rail": "Rail", "ar.sleeper": "Sleeper", "ar.pitch": "Spacing", "ar.bottom": "Ballast bottom", "ar.bSec": "standard section", "ar.bSc": "formation layer",
+    "ar.title": "Permanent way", "ar.rail": "Rail", "ar.sleeper": "Sleeper", "ar.pitch": "Spacing", "ar.bottom": "Ballast bottom", "ar.bSec": "standard section", "ar.bSc": "formation layer", "ar.bNone": "none (existing ballast bed)",
     "ar.share": "One ballast with nearby tracks, split at half the track spacing", "ar.sec": "Ballast cross-section", "ar.crest": "Crest", "ar.crestU": "m from the rail gauge face", "ar.crestH": "Above the sleeper",
     "ar.slope": "Side slope", "ar.slopeU": "horiz. / vert.", "ar.depth": "Bottom", "ar.depthU": "m below track level, on the axis", "ar.form": "Bottom cross-fall", "ar.sub": "Sub-ballast", "ar.subU": "m above the formation layer", "ar.dflt": "from the sleeper",
     "ar.help": "Starting values from the RFI standard cross-sections (MdP Sez. III, Annex A): crest 1.05 from the rail gauge face and 0.10 above the sleeper, side slope 4/3, bottom 0.747 below track level on the axis, at 3 %. Rails, sleepers and crest turn with the cant around the inner rail; the bottom does not.",
+    "ar.noneHelp": "Bottom «none»: no ballast and no cribs there, as on an existing track whose rails, sleepers or cant are renewed while the ballast bed stays; rails and sleepers stay where they are. There the track does not share the ballast with its neighbour.",
     "ar.scNone": "Bottom from the formation layer, but none is picked: the standard section applies. Pick it in the Formation layer section.", "ar.scPart": "Where the formation layer is missing (more than 2 m from its edge) the standard section applies.",
     "ar.rows": "Stretches", "ar.hFrom": "from", "ar.hTo": "to", "ar.hSl": "sleeper", "ar.hPitch": "spacing", "ar.hBot": "bottom", "ar.same": "as the track",
     "ar.hCutL": "cut L", "ar.hCutR": "cut R", "ar.between": "Between tracks", "ar.bwS": "flush with the sleepers", "ar.bwC": "at crest level",
@@ -1031,6 +1033,10 @@ function recompute(t) { DT.set(t.id, { T: engine(t) }); ARMC.rev++; }
    supercompattato. I binari vicini dividono il ballast (neighborsAlong) */
 const ARMC = { rev: 1, per: new Map(), sc: null, scIx: [], scRev: 0, walls: null, wIx: null, wRev: 0 };
 const ixOf = (t) => { const d = derivedOf(t); return d.ix || (d.ix = C.trackIndex(d.T, 5)); };
+/* gli altri binari come vicini del ballast (0.6.7): dove uno ha il fondo «nessuno» non divide il ballast (noBal);
+   noBalKey entra nella chiave della cache, perché il ballast di un binario cambia coi tratti senza ballast dei vicini */
+const othersOf = (t) => S.tracks.filter((x) => x !== t).map((x) => { const ix = ixOf(x), a = armOf(x); return TC.hasNoBallast(a) ? { ...ix, noBal: (u) => TC.armAt(a, u).bottom === "none" } : ix; });
+const noBalKey = () => S.tracks.filter((x) => TC.hasNoBallast(armOf(x))).map((x) => { const a = armOf(x); return x.id + ":" + (a.bottom || "") + ":" + (a.rows || []).map((r) => r.u0 + "/" + r.u1 + "/" + (r.bottom || "")).join(","); }).join(";");
 /* il deviato nel piano del corretto (0.6.6, SW.branchPlane): un binario col profilo rifatto sotto i deviatoi e gli
    incroci di cui è il deviato (o B), dal piano del loro corretto, a sua volta rifatto se è il deviato di un altro (le
    diagonali delle forbici). Armamento, aghi, controrotaie, sezioni ed export prendono posedOf; l'asse del LandXML
@@ -1067,10 +1073,10 @@ function armWallAt() {
 }
 function armData(t) {
   const step = stepNow(), arm = armOf(t), scAt = armScAt(), wallAt = armWallAt();
-  const key = [ARMC.rev, ARMC.scRev, ARMC.wRev, step, S.tracks.map((x) => x.id).join(","), JSON.stringify(arm), toArmKey(), toCapKey()].join("|");
+  const key = [ARMC.rev, ARMC.scRev, ARMC.wRev, step, S.tracks.map((x) => x.id).join(","), JSON.stringify(arm), toArmKey(), toCapKey(), noBalKey()].join("|");
   const old = ARMC.per.get(t.id);
   if (old && old.key === key) return old;
-  const T = posedOf(t), others = S.tracks.filter((x) => x !== t).map(ixOf);
+  const T = posedOf(t), others = othersOf(t);
   const nbFn = (us) => TC.neighborsAlong(T, us, others);
   const { skip, clip, spans } = toArmOf(t);                // deviatoi (F5): traverse sotto i traversoni, rotaie e aghi
   const ss = TC.sleeperStations(T, arm, skip), sleepers = new Map(), cribs = new Map();
@@ -1415,7 +1421,7 @@ function cutCaps() {
    vicini e il supercompattato, rotaie, traversa (profilo lungo la traversa) */
 function armSecAt(t, u) {
   const T = posedOf(t), arm = armOf(t), cfg = TC.armAt(arm, u);
-  const nb = TC.neighborsAlong(T, [u], S.tracks.filter((x) => x !== t).map(ixOf))[0];
+  const nb = TC.neighborsAlong(T, [u], othersOf(t))[0];
   const B = TC.ballastSection(T, u, cfg, nb, armScAt(), true, armWallAt());
   return { T, cfg, B, R: B.R, rs: TC.railShape(cfg.rail, 0.0005) };
 }
@@ -1444,8 +1450,8 @@ function armCaps(pv, ix, col, lines) {
     if (!shown(K) || !(shown(K + ":ballast") || shown(K + ":rail3d") || shown(K + ":sleepers"))) continue;
     let u = CUT.p;
     if (t !== A) { const p = C.projectOn(ixOf(t), px, py); if (Math.abs(p.along) > 0.5 || Math.abs(p.lat) > 60) continue; u = p.u; }
-    const s = armSecAt(t, u), f = s.R.f;
-    if (shown(K + ":ballast")) add(s.B.pts, ([q, z]) => [f.x + q * f.nx, f.y + q * f.ny, z], RGB.ballast);
+    const s = armSecAt(t, u), f = s.R.f, bal = shown(K + ":ballast") && s.cfg.bottom !== "none";   // 0.6.7: fondo «nessuno»
+    if (bal) add(s.B.pts, ([q, z]) => [f.x + q * f.nx, f.y + q * f.ny, z], RGB.ballast);
     if (shown(K + ":rail3d")) for (const P of [s.rs.left, s.rs.right]) add(P, ([a, b]) => TC.rf3(s.R, a, b), RGB.steel);
     // nell'incavo del ballast: la traversa se il piano ne taglia una, altrimenti l'intaso (dalla base delle traverse
     // al piano fra le traverse, lungo quanto la traversa)
@@ -1455,7 +1461,7 @@ function armCaps(pv, ix, col, lines) {
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (us[m] < u) lo = m; else hi = m; }
       const k = Math.abs(us[lo] - u) < Math.abs(us[hi] - u) ? lo : hi, cfg = TC.armAt(armOf(t), us[k]), bBot = TC.sleeperBottom(cfg);
       if (Math.abs(us[k] - u) <= CAT.SLEEPERS[d.types[k]].b1 / 2000) { if (shown(K + ":sleepers")) add(sleeperProfile(cfg, bBot), ([a, b]) => TC.rf3(s.R, a, b), RGB.sleeper); }
-      else if (shown(K + ":ballast")) {
+      else if (bal) {
         const L2 = CAT.SLEEPERS[d.types[k]].L / 2000, bTop = s.B.bCrib;
         add([[L2, bBot], [L2, bTop], [-L2, bTop], [-L2, bBot]], ([a, b]) => TC.rf3(s.R, a, b), RGB.ballast);
       }
@@ -3315,13 +3321,14 @@ function renderArm() {
   const sel = (id, opts, cur) => `<select id="${id}" class="sel">${opts.map(([v, l]) => opt(v, l, cur)).join("")}</select>`;
   const num = (id, v, unit, d2 = 3, ph = "") => `<div class="numbox"><input id="${id}" inputmode="decimal" value="${v == null ? "" : nf(v, d2)}"${ph ? ` placeholder="${esc(ph)}"` : ""}><span>${esc(unit)}</span></div>`;
   const rails = CAT.RAIL_TYPES.map((k) => [k, CAT.RAILS[k].label]), slps = CAT.SLEEPER_TYPES.map((k) => [k, CAT.SLEEPERS[k].label]);
-  const bots = [["section", tr("ar.bSec")], ["sc", tr("ar.bSc")]];
+  const bots = [["section", tr("ar.bSec")], ["sc", tr("ar.bSc")], ["none", tr("ar.bNone")]];
   let h = `<div class="row"><label for="arRail">${esc(tr("ar.rail"))}</label>${sel("arRail", rails, c0.rail)}</div>`;
   h += `<div class="row"><label for="arSl">${esc(tr("ar.sleeper"))}</label>${sel("arSl", slps, c0.sleeper)}</div>`;
   h += `<div class="row"><label for="arPitch">${esc(tr("ar.pitch"))}</label>${num("arPitch", c0.pitch, "m", 2)}</div>`;
   h += `<div class="row"><label for="arBot">${esc(tr("ar.bottom"))}</label>${sel("arBot", bots, c0.bottom)}</div>`;
   if (d.scUsed === false && (c0.bottom === "sc" || arm.rows.some((r) => r.bottom === "sc"))) h += `<p class="note warn">${esc(tr("ar.scNone"))}</p>`;
   else if (c0.bottom === "sc" || arm.rows.some((r) => r.bottom === "sc")) h += `<p class="help">${esc(tr("ar.scPart"))}</p>`;
+  if (TC.hasNoBallast(arm)) h += `<p class="help">${esc(tr("ar.noneHelp"))}</p>`;
   h += `<label class="chk"><input type="checkbox" id="arShare"${c0.share ? " checked" : ""}><span>${esc(tr("ar.share"))}</span></label>`;
   h += `<div class="row"><label for="arBw">${esc(tr("ar.between"))}</label>${sel("arBw", [["sleeper", tr("ar.bwS")], ["crest", tr("ar.bwC")]], c0.between)}</div>`;
   h += kv(tr("ar.nSl"), esc(ni(d.stats.n))) + kv(tr("ar.nRail"), esc(nf(d.stats.len / 1000, 3) + " km")) + kv(tr("ar.vol"), esc(ni(d.stats.vol) + " m³"));
@@ -3857,15 +3864,16 @@ function fillPoint(u) {
   if (f.off.h || f.off.v) h += kv(tr("pt.offV"), esc(tr("pt.offVv", { h: nf(f.off.h, 3), v: nf(f.off.v, 3) })));
   // armamento alla progressiva (F2, track-core.js): ballast coi vicini e il fondo scelto, traversa di fianco, rotaie
   // inclinate 1:20, tutto in scala vera e con la sopraelevazione; x = scostamento (sinistra guardando avanti a sinistra)
-  const sa = armSecAt(A, u), B = sa.B, Rr = sa.R, hg = C.RAIL_HALF;
+  const sa = armSecAt(A, u), B = sa.B, Rr = sa.R, hg = C.RAIL_HALF, noB = sa.cfg.bottom === "none";   // 0.6.7: fondo «nessuno»
   const bot = (q) => { const p = [B.pts[TC.BP.toeR], B.pts[TC.BP.ridge], B.pts[TC.BP.toeL]]; for (let i = 0; i < 2; i++) { const a = p[i], c2 = p[i + 1]; if (q >= a[0] - 1e-9 && q <= c2[0] + 1e-9) return a[1] + (c2[1] - a[1]) * (c2[0] > a[0] ? (q - a[0]) / (c2[0] - a[0]) : 0); } return NaN; };
   const under = TC.rfQz(Rr, 0, B.bBot)[1] - bot(0);
   let area = 0; B.pts.forEach((p, i) => { const q = B.pts[(i + 1) % B.pts.length]; area += p[0] * q[1] - q[0] * p[1]; });
   h += kv(tr("pt.arm"), esc(`${CAT.RAILS[sa.cfg.rail].label} · ${CAT.SLEEPERS[sa.cfg.sleeper].label} · ${nf(sa.cfg.pitch, 2)} m`));
-  if (Number.isFinite(under)) h += kv(tr("pt.under"), esc(tr("pt.underV", { v: nf(under, 3) })));
-  h += kv(tr("pt.area"), esc(nf(Math.abs(area) / 2, 3) + " m²" + (B.shared.left != null || B.shared.right != null ? " · " + tr("pt.shared") : "")));
+  if (!noB && Number.isFinite(under)) h += kv(tr("pt.under"), esc(tr("pt.underV", { v: nf(under, 3) })));
+  if (noB) h += kv(tr("ar.bottom"), esc(tr("ar.bNone")));
+  else h += kv(tr("pt.area"), esc(nf(Math.abs(area) / 2, 3) + " m²" + (B.shared.left != null || B.shared.right != null ? " · " + tr("pt.shared") : "")));
   const polys = [
-    { P: B.pts, fill: "var(--earth)", op: 0.32, st: "var(--earth)" },
+    ...(noB ? [] : [{ P: B.pts, fill: "var(--earth)", op: 0.32, st: "var(--earth)" }]),
     { P: sleeperProfile(sa.cfg, B.bBot).map(([a, b]) => TC.rfQz(Rr, a, b)), fill: "var(--panel-solid)", op: 1, st: "var(--faint)" },
     ...[sa.rs.left, sa.rs.right].map((P) => ({ P: P.map(([a, b]) => TC.rfQz(Rr, a, b)), fill: "var(--steel)", op: 1, st: "var(--steel)" })),
   ];
@@ -4500,7 +4508,7 @@ const PIECES = new Map();
 function piecesEntry(t, step = stepNow()) {
   const d = armData(t), key = d.key + "|" + step, old = PIECES.get(t.id);
   if (old && old.key === key) return old;
-  const T = posedOf(t), arm = armOf(t), others = S.tracks.filter((x) => x !== t).map(ixOf);
+  const T = posedOf(t), arm = armOf(t), others = othersOf(t);
   const sp = d.spans.length ? TC.splitRanges(T.H.length, d.clip, d.spans.map((s) => s.u)) : null;
   const parts = TC.trackPieces(T, arm, { step, nbFn: (us) => TC.neighborsAlong(T, us, others), scAt: armScAt(), wallAt: armWallAt(), skip: d.skip, railClip: sp ? sp.out : d.clip, capAt: toCap() });
   const toRails = sp ? d.spans.map((s, i) => ({ id: s.id, rails: TC.railPieces(T, arm, sp.in[i], { step }) })) : [];
