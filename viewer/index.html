@@ -1973,17 +1973,17 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
    bottone rispondeva ("Carica IFC non funziona più"). Con l'URL che cambia a
    ogni release il .js vecchio in cache non viene più usato. vendor/ resta
    senza versione: cambia solo quando si aggiornano three o web-ifc. */
-import { readLASHeader, parseLAS } from "./las.js?v=2.14.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
-import { parseE57, e57PointCount } from "./e57.js?v=2.14.0";           // studio import PointCloud (E57)
-import { parseIds, evaluateIds } from "./ids.js?v=2.14.0";             // feature Controlli IDS
-import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.14.0";  // feature QTO (v2.5.0)
+import { readLASHeader, parseLAS } from "./las.js?v=2.15.1";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
+import { parseE57, e57PointCount } from "./e57.js?v=2.15.1";           // studio import PointCloud (E57)
+import { parseIds, evaluateIds } from "./ids.js?v=2.15.1";             // feature Controlli IDS
+import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.15.1";  // feature QTO (v2.5.0)
 import { TriBvh, hardPair, clearancePair, penetrationPair, broadPhase, expandClassName, clashKey,
-         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.14.0";  // clash detection (v2.6.0) + distanze nuvola
+         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.15.1";  // clash detection (v2.6.0) + distanze nuvola
 import { makeCodebook, matchCodeProp, classifyElement, summarize as summarizeCodes, stubCsv,
-         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.14.0";  // studio verifica nuvola ↔ modello
-import * as SRCH from "./search.js?v=2.14.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
-import * as CAPS from "./caps.js?v=2.14.0";                            // tappi pieni delle sezioni (v2.10.2)
-import * as CBY from "./colorby.js?v=2.14.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
+         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.15.1";  // studio verifica nuvola ↔ modello
+import * as SRCH from "./search.js?v=2.15.1";                          // feature Cerca (v2.10.0): confronti, regole, CSV
+import * as CAPS from "./caps.js?v=2.15.1";                            // tappi pieni delle sezioni (v2.10.2)
+import * as CBY from "./colorby.js?v=2.15.1";                          // feature Colora (v2.11.0): legenda, palette, pittura
 import * as WebIFC from "./vendor/web-ifc-api.js";
 
 /* ============================================================================
@@ -2086,7 +2086,7 @@ import * as WebIFC from "./vendor/web-ifc-api.js";
 /* ============================ stato globale ============================ */
 /* Lo stato è dichiarato NELLA sezione che lo usa (vedi indice); qui vivono solo
    le costanti trasversali a tutto il modulo. */
-const APP_VERSION = "2.14.0";
+const APP_VERSION = "2.15.1";
 const $ = (id) => document.getElementById(id);
 
 /* ============================ i18n IT/EN ============================ */
@@ -3382,7 +3382,12 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x262b24);   /* sincronizzato col token --canvas da applyTheme() */
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 50000);
 camera.position.set(40, 30, 40);
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true }); // preserveDrawingBuffer: consente la cattura canvas→PNG per gli snapshot BCF
+/* v2.15.1 — niente preserveDrawingBuffer: serviva alle catture canvas→PNG (snapshot BCF, immagine
+   della verifica nuvola), ma obbliga il browser a conservare il buffer disegnato a OGNI fotogramma
+   (una copia in più, su alcune schede) per due letture occasionali. Le due catture fanno già un
+   render esplicito e leggono il canvas subito dopo, nello stesso passo: il buffer è ancora quello.
+   Chi aggiunge una cattura deve fare lo stesso (render, poi lettura, senza await in mezzo). */
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 vpEl.appendChild(renderer.domElement);
 
@@ -3508,7 +3513,12 @@ renderer.setAnimationLoop((now) => {
      è un costo quadratico che il one-shot di prima non pagava (thread bloccato =
      zero frame). L'overlay copre comunque la vista; i warmup GPU chiamano
      renderer.render direttamente e non passano da qui. */
-  if (!_loadingOn) renderer.render(scene, camera);
+  if (!_loadingOn) {
+    _lodFrame(now);   // che cosa è in vista; sotto i 10 fotogrammi al secondo, sfoltimento in movimento (v2.15.0)
+    const tq = _lodTimeBegin();   // quanto impiega la scheda: è la misura che regola lo sfoltimento
+    renderer.render(scene, camera);
+    _lodTimeEnd(tq);
+  }
 });
 
 /* ============================ web-ifc ============================ */
@@ -3569,6 +3579,9 @@ const F_INV = F_FLIP.clone().invert();
    tetto sui triangoli per non penalizzare mesh territoriali molto dense. */
 let edgesOn = true;
 const EDGE_TRI_LIMIT = 300000;
+/* v2.15.0: triangoli per zona nei bucket oltre EDGE_TRI_LIMIT (v. buildModel). ?zone=0 nell'URL
+   lascia i bucket interi, come fino alla 2.14.1: serve a confrontare e a escludere le zone in una diagnosi */
+const ZONE_TRIS = /[?&]zone=0(&|$)/.test(location.search) ? Infinity : 150000;
 const EDGE_ANGLE_DEG = 45;
 const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x46514a, transparent: true, opacity: 0.45 });
 /* v1.7.2 — Estrattore di spigoli custom (sostituisce THREE.EdgesGeometry).
@@ -4422,37 +4435,54 @@ async function buildModel(data, name) {
   _perfPhase("scene");
   const _tsg = performance.now();
   for (const b of buckets.values()) {
-    const g = new THREE.BufferGeometry();
-    /* slice: rilascia la capacità in eccesso della crescita a raddoppio */
-    g.setAttribute("position", new THREE.BufferAttribute(b.pos.slice(0, b.len), 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(b.nor.slice(0, b.len), 3));
-    g.setIndex(new THREE.BufferAttribute(b.ind.slice(0, b.indLen), 1));
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({
-      color: b.color, side: THREE.DoubleSide,
-      transparent: b.opacity < 0.999, opacity: b.opacity,
-      depthWrite: b.opacity >= 0.999
-    });
-    const mesh = new THREE.Mesh(g, mat);
-    /* fullRanges/fullIndex: buffer originali del bucket, per ripristinare gli elementi
-       nascosti singolarmente; visRanges/visIndex: senza i nascosti; ranges/index correnti:
-       quello che si disegna (v. _applyMeshDraw) */
-    mesh.userData = { model, ranges: b.ranges, fullRanges: b.ranges, fullIndex: g.index,
-                      visRanges: b.ranges, visIndex: g.index, cull: null,
-                      edgeObj: null, edgeFullGeom: null, edgeVisGeom: null,
-                      baseOpacity: b.opacity, baseTransparent: b.opacity < 0.999 };
-    rootGroup.add(mesh);
-    model.meshes.push(mesh);
-    const _te = performance.now();
-    const edge = makeEdges(g);
-    if (_PERF.cur) _PERF.cur.edges = Math.round((_PERF.cur.edges || 0) + performance.now() - _te);
-    if (edge) {
-      edge.visible = edgesOn;
-      rootGroup.add(edge);
-      model.edges.push(edge);
-      mesh.userData.edgeObj = edge;
-      mesh.userData.edgeFullGeom = mesh.userData.edgeVisGeom = edge.geometry;
+    /* v2.15.0 — zone: un bucket oltre EDGE_TRI_LIMIT (quelli che già non hanno spigoli: per gli
+       altri non cambia niente, nemmeno gli spigoli fra elementi vicini) si divide in mesh da
+       ZONE_TRIS triangoli al più, fatte di elementi vicini fra loro e coi soli loro vertici
+       (CAPS.splitBucket). Ognuna ha la sua sfera d'ingombro: quelle fuori dall'inquadratura
+       three.js non le manda alla scheda. Per tutto il resto del viewer una zona è una mesh di
+       elementi come le altre (range, index pieno/visibile/disegnato, raggio, tappi, Colora).
+       slice: rilascia la capacità in eccesso della crescita a raddoppio */
+    const zoned = b.indLen / 3 > EDGE_TRI_LIMIT && ZONE_TRIS < Infinity;
+    const parts = zoned ? CAPS.splitBucket(b.pos, b.nor, b.ind, b.ranges, ZONE_TRIS)
+                        : [{ pos: b.pos.slice(0, b.len), nor: b.nor.slice(0, b.len), index: b.ind, ranges: b.ranges }];
+    for (const part of parts) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(part.pos, 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(part.nor, 3, true));   /* Int8 normalizzato (v2.15.1) */
+      /* elementi dal più grande al più piccolo: lo sfoltimento in movimento disegna il tratto
+         iniziale dell'index (v. _lodFrame). L'index ordinato è già della misura giusta */
+      const srt = CAPS.sortRangesBySize(part.pos, part.index, part.ranges);
+      g.setIndex(new THREE.BufferAttribute(srt.index, 1));
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      const mat = new THREE.MeshLambertMaterial({
+        color: b.color, side: THREE.DoubleSide,
+        transparent: b.opacity < 0.999, opacity: b.opacity,
+        depthWrite: b.opacity >= 0.999
+      });
+      const mesh = new THREE.Mesh(g, mat);
+      /* fullRanges/fullIndex: buffer originali della mesh, per ripristinare gli elementi
+         nascosti singolarmente; visRanges/visIndex: senza i nascosti; ranges/index correnti:
+         quello che si disegna (v. _applyMeshDraw) */
+      mesh.userData = { model, ranges: srt.ranges, fullRanges: srt.ranges, fullIndex: g.index,
+                        visRanges: srt.ranges, visIndex: g.index, cull: null,
+                        edgeObj: null, edgeFullGeom: null, edgeVisGeom: null,
+                        baseOpacity: b.opacity, baseTransparent: b.opacity < 0.999 };
+      mesh.raycast = bucketRaycast;   /* raggio che scarta per ingombri (v2.14.1) */
+      _pickBoxesOf(mesh);             /* ingombri pronti qui, sotto il velo: il primo zoom non li aspetta */
+      rootGroup.add(mesh);
+      model.meshes.push(mesh);
+      if (zoned) continue;            /* oltre EDGE_TRI_LIMIT niente spigoli, come prima */
+      const _te = performance.now();
+      const edge = makeEdges(g);
+      if (_PERF.cur) _PERF.cur.edges = Math.round((_PERF.cur.edges || 0) + performance.now() - _te);
+      if (edge) {
+        edge.visible = edgesOn;
+        rootGroup.add(edge);
+        model.edges.push(edge);
+        mesh.userData.edgeObj = edge;
+        mesh.userData.edgeFullGeom = mesh.userData.edgeVisGeom = edge.geometry;
+      }
     }
   }
   /* v2.13.0 — locali: una mesh per modello col materiale condiviso, niente spigoli, accesa solo
@@ -4462,7 +4492,7 @@ async function buildModel(data, name) {
   for (const b of spaceBuckets.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(b.pos.slice(0, b.len), 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(b.nor.slice(0, b.len), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(b.nor.slice(0, b.len), 3, true));
     g.setIndex(new THREE.BufferAttribute(b.ind.slice(0, b.indLen), 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -4472,6 +4502,7 @@ async function buildModel(data, name) {
     mesh.userData = { model, space: true, ranges: b.ranges, fullRanges: b.ranges, fullIndex: g.index,
                       visRanges: b.ranges, visIndex: g.index, cull: null,
                       edgeObj: null, edgeFullGeom: null, edgeVisGeom: null };
+    mesh.raycast = bucketRaycast;
     rootGroup.add(mesh);
     model.spaceMeshes.push(mesh);
     for (const r of b.ranges) model.spaceEids.add(r.expressID);
@@ -4530,7 +4561,7 @@ function appendToBucket(buckets, pg, verts, idx, expressID, mMap, fixedKey) {
   let b = buckets.get(key);
   if (!b) {
     b = { color: new THREE.Color(c.x, c.y, c.z), opacity: c.w,
-          pos: new Float32Array(4096), nor: new Float32Array(4096), len: 0,
+          pos: new Float32Array(4096), nor: new Int8Array(4096), len: 0,   /* normali a 8 bit (v2.15.1), v. sotto */
           ind: new Uint32Array(4096), indLen: 0, ranges: [], vcount: 0 };
     buckets.set(key, b);
   }
@@ -4549,7 +4580,10 @@ function appendToBucket(buckets, pg, verts, idx, expressID, mMap, fixedKey) {
     // ribasamento sull'origine condivisa + swizzle finale Z-up → Y-up: (x, y, z) → (x, z, −y)
     b.pos[o] = _v3.x - worldOriginMap.x; b.pos[o + 1] = _v3.z - worldOriginMap.z; b.pos[o + 2] = -(_v3.y - worldOriginMap.y);
     _v3.set(verts[i + 3], verts[i + 4], verts[i + 5]).applyMatrix3(_nm3).normalize();
-    b.nor[o] = _v3.x; b.nor[o + 1] = _v3.z; b.nor[o + 2] = -_v3.y;
+    /* v2.15.1 — normali a 8 bit con segno (attributo normalizzato: −127…127 → −1…1) al posto dei
+       float: 3 byte per vertice invece di 12, in memoria e sulla scheda. L'errore è sotto mezzo
+       grado e lo shader rinormalizza: l'ombreggiatura non cambia a vista */
+    b.nor[o] = Math.round(_v3.x * 127); b.nor[o + 1] = Math.round(_v3.z * 127); b.nor[o + 2] = Math.round(-_v3.y * 127);
   }
   b.len = o;
   b.vcount += verts.length / 6;
@@ -6203,6 +6237,279 @@ function firstUnclippedHit(hits) {
   }
   return null;
 }
+
+/* ============ raggio sulle mesh a bucket: scarto per ingombri (v2.14.1) ============
+   Mesh.raycast di three.js prova tutti i triangoli della mesh, e qui le mesh sono i bucket per
+   materiale: pochi oggetti da milioni di triangoli. Misurato: ~40 ms di thread bloccato per
+   milione di triangoli a OGNI raggio — clic, perno d'orbita e soprattutto rotella, che ne lancia
+   uno a ogni ripresa (ferma da 250 ms o cursore spostato): sui modelli grandi lo zoom andava a
+   scatti mentre orbita e pan, che di raggi ne lanciano uno o nessuno, restavano fluidi.
+   Ogni mesh di elementi e di locali ha questo raycast al posto di quello di serie: gli ingombri
+   per elemento e per blocco di 64 triangoli (CAPS.pickBoxes, v. _pickBoxesOf) dicono quali tratti
+   dell'index il raggio può colpire, e solo su quelli gira il raycast di serie, col drawRange
+   ristretto al tratto e rimesso subito com'era. Il conto dei triangoli resta quello di three.js:
+   stessi hit, stesse distanze, stesso faceIndex — qui si decide solo che cosa NON provare. */
+const _pickAcc = new WeakMap();           /* index disegnato (BufferAttribute) → ingombri */
+const _pickInv = new THREE.Matrix4(), _pickLocal = new THREE.Ray();
+const _pickStat = { rays: 0, tris: 0, builds: 0, buildMs: 0 };
+const _meshRaycast = THREE.Mesh.prototype.raycast;
+/* ingombri dell'index disegnato ORA dalla mesh (null = raycast di serie). Costano una passata
+   sull'index (~20 ms per milione di triangoli): al caricamento li prepara buildModel, sotto il
+   velo; dopo un nascondi/isola o uno scarto delle sezioni si rifanno al primo raggio */
+function _pickBoxesOf(mesh) {
+  const geo = mesh.geometry, index = geo.index, posA = geo.getAttribute("position"), ranges = mesh.userData.ranges;
+  if (!index || !posA || !ranges) return null;
+  let acc = _pickAcc.get(index);
+  if (!acc || acc.ranges !== ranges || acc.pos !== posA || acc.pv !== posA.version || acc.iv !== index.version) {
+    const t0 = performance.now();
+    acc = { ranges, pos: posA, pv: posA.version, iv: index.version, box: CAPS.pickBoxes(posA.array, index.array, ranges) };
+    _pickAcc.set(index, acc);
+    _pickStat.builds++; _pickStat.buildMs += performance.now() - t0;
+  }
+  return acc.box;                          /* null: range non in fila */
+}
+function bucketRaycast(raycaster, intersects) {
+  /* il drawRange può essere quello accorciato dallo sfoltimento in movimento (v2.15.0): il raggio
+     vale su tutto quello che si vede da fermi, poi il drawRange torna com'era */
+  const dr = this.geometry.drawRange, s0 = dr.start, c0 = dr.count;
+  const box = _pickBoxesOf(this);
+  try {
+    if (!box) { dr.start = 0; dr.count = Infinity; return _meshRaycast.call(this, raycaster, intersects); }
+    _pickInv.copy(this.matrixWorld).invert();
+    const lr = _pickLocal.copy(raycaster.ray).applyMatrix4(_pickInv), o = lr.origin, d = lr.direction;
+    const runs = CAPS.pickRuns(box, { ox: o.x, oy: o.y, oz: o.z, dx: d.x, dy: d.y, dz: d.z });
+    _pickStat.rays++;
+    for (let i = 0; i < runs.length; i += 2) {
+      dr.start = runs[i] * 3; dr.count = (runs[i + 1] - runs[i]) * 3;
+      _pickStat.tris += runs[i + 1] - runs[i];
+      _meshRaycast.call(this, raycaster, intersects);
+    }
+  } finally { dr.start = s0; dr.count = c0; }
+}
+/* Hook per la QA del raggio (come __apeZoomQA): NON è API pubblica. compare(n) lancia n raggi dalla
+   camera su punti a caso del canvas e confronta gli hit con quelli del raycast di serie. */
+window.__apePickQA = {
+  stats: () => ({ ..._pickStat, buildMs: Math.round(_pickStat.buildMs * 10) / 10 }),
+  compare: (n = 200) => {
+    const meshes = allBaseMeshes().filter(m => m.visible).concat(shownSpaceMeshes());
+    const rc = new THREE.Raycaster(), v = new THREE.Vector2();
+    camera.updateMatrixWorld(true);
+    let hits = 0, diff = 0, msFast = 0, msFull = 0;
+    for (let k = 0; k < n; k++) {
+      rc.setFromCamera(v.set(Math.random() * 2 - 1, Math.random() * 2 - 1), camera);
+      let t = performance.now();
+      const fast = rc.intersectObjects(meshes, false);
+      msFast += performance.now() - t; t = performance.now();
+      const full = [];
+      for (const m of meshes) {   /* riferimento su tutto l'index, anche mentre lo sfoltimento accorcia il drawRange */
+        const dr = m.geometry.drawRange, s0 = dr.start, c0 = dr.count;
+        dr.start = 0; dr.count = Infinity;
+        try { _meshRaycast.call(m, rc, full); } finally { dr.start = s0; dr.count = c0; }
+      }
+      full.sort((a, b) => a.distance - b.distance);
+      msFull += performance.now() - t;
+      hits += full.length;
+      if (fast.length !== full.length || fast.some((h, i) => h.object !== full[i].object || h.faceIndex !== full[i].faceIndex || h.distance !== full[i].distance)) diff++;
+    }
+    return { rays: n, hits, diff, msFast: Math.round(msFast / n * 100) / 100, msFull: Math.round(msFull / n * 100) / 100 };
+  }
+};
+
+/* ============ sfoltimento in movimento: solo sotto i 10 fotogrammi al secondo (v2.15.0) ============
+   Ultima rete per i modelli che la scheda non regge proprio (Navisworks, di serie, la tiene a 6
+   fotogrammi al secondo): finché il disegno di quello che è in vista sta sopra i LOD_FPS
+   fotogrammi al secondo il viewer disegna sempre tutto. Veder sparire gli oggetti mentre ci si
+   muove disturba, e con la soglia a 20 su una federazione vera (57 modelli, 40,9 milioni di
+   triangoli, 60 ms a fotogramma con tutto in vista) toglieva il 28 % dei triangoli per meno del
+   10 % di fotogrammi in più: a 10 lì non entra più. Il guadagno senza perdite lo danno le zone
+   (v. buildModel). Dall'URL: ?lod=0 lo spegne del tutto, ?lod=N forza il tetto a N milioni di
+   triangoli (prova e dimostrazione).
+   Quando entra toglie il minimo per restare al traguardo, e solo mentre la camera è comandata:
+   da fermi torna sempre tutto. In movimento si disegnano solo gli elementi che APPAIONO più
+   grandi: la soglia è una grandezza apparente (grandezza / distanza della zona, una per tutta
+   la scena: CAPS.lodThreshold), quindi da vicino restano anche i pezzi piccoli e da lontano
+   no. Gli elementi di ogni mesh sono in ordine di grandezza decrescente
+   (CAPS.sortRangesBySize, in buildModel), quindi basta accorciare il drawRange: niente index
+   rifatti, niente copie. Lasciato il comando torna tutto dopo LOD_REST_MS.
+   Il tetto di triangoli (`cap`) viene dal tempo che la scheda impiega davvero a disegnare
+   (timer query di WebGL 2, EXT_disjoint_timer_query_webgl2), NON dalla durata dei fotogrammi:
+   quella si allunga anche quando è il browser a rallentare (scheda in secondo piano, risparmio
+   energetico), e lì togliere triangoli non serve. Da fermi si misura il disegno pieno; se sta
+   nel traguardo non si toglie niente, altrimenti il tetto si calcola in proporzione e si
+   affina con la prima misura a disegno ridotto (retta per due punti: costo fisso + costo a
+   triangolo). Durante un movimento il tetto può solo scendere. Senza l'estensione (Firefox,
+   Safari) lo sfoltimento automatico resta spento: si disegna tutto, come prima.
+   Gli spigoli di una mesh sfoltita si spengono finché ci si muove (resterebbero in aria quelli
+   degli elementi non disegnati). Locali, evidenziazione, tappi e nuvole non si toccano.
+   ?lod=N nell'URL forza il tetto a N milioni di triangoli (prova e dimostrazione). */
+const LOD_REST_MS = 120, LOD_MIN_TRIS = 200000, LOD_MOVE_EPS = 4e-3, LOD_FPS = 10, LOD_GPU_SHARE = 0.9;
+const _lod = { on: true, force: 0, fps: LOD_FPS, cap: Infinity, moving: false, tMove: 0,
+               s: 0, drawn: 0, inView: 0, total: 0, nMesh: 0,
+               fN: 0, fMs: 0, pN: 0, pMs: 0,                  /* ultima misura a disegno pieno / ridotto: triangoli e ms della scheda */
+               gl: null, ext: null, pend: [],
+               ptrs: new Set(), tPtr: -1e9, tWheel: -1e9, tKey: -1e9,
+               p: new THREE.Vector3(), q: new THREE.Quaternion(), z: 0,
+               frustum: new THREE.Frustum(), pm: new THREE.Matrix4(), vm: new THREE.Matrix4(),
+               lists: [], meshes: [], scales: [], touched: new Set() };
+{ const q = /[?&]lod=([\d.]+)/.exec(location.search); if (q) { _lod.force = Math.round(parseFloat(q[1]) * 1e6) || 0; _lod.on = _lod.force > 0; } }
+try {
+  const gl = renderer.getContext();
+  if (renderer.capabilities.isWebGL2) { _lod.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2"); _lod.gl = gl; }
+} catch (e) { _lod.ext = null; }
+/* il traguardo: i ms che la scheda può prendersi per restare a `fps` fotogrammi al secondo
+   (una parte dell'intervallo: il resto va a composizione della pagina e lavoro del browser) */
+function _lodTarget() { return 1000 / _lod.fps * LOD_GPU_SHARE; }
+/* tetto di triangoli che sta nel traguardo, dalle misure fatte (Infinity = ci sta tutto) */
+function _lodCapModel() {
+  const L = _lod, G = _lodTarget();
+  if (!(L.fMs > 0) || L.fMs <= G) return Infinity;
+  let g0 = 0, k = L.fMs / L.fN;
+  if (L.pMs > 0 && L.pN < L.fN * 0.9 && L.pMs < L.fMs) {
+    k = (L.fMs - L.pMs) / (L.fN - L.pN);
+    g0 = Math.max(0, L.pMs - k * L.pN);
+  }
+  return G <= g0 ? LOD_MIN_TRIS : Math.max(LOD_MIN_TRIS, Math.round((G - g0) / k));
+}
+/* attorno a renderer.render nel ciclo: una misura per fotogramma, letta qualche fotogramma dopo */
+function _lodTimeBegin() {
+  const L = _lod, gl = L.gl;
+  if (!L.ext || L.pend.length >= 4) return null;
+  const q = gl.createQuery();
+  gl.beginQuery(L.ext.TIME_ELAPSED_EXT, q);
+  return { q, drawn: L.drawn, inView: L.inView };
+}
+function _lodTimeEnd(m) {
+  if (!m) return;
+  _lod.gl.endQuery(_lod.ext.TIME_ELAPSED_EXT);
+  _lod.pend.push(m);
+}
+function _lodTimeRead() {
+  const L = _lod, gl = L.gl;
+  while (L.pend.length && gl.getQueryParameter(L.pend[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+    const m = L.pend.shift();
+    const ms = gl.getParameter(L.ext.GPU_DISJOINT_EXT) ? 0 : gl.getQueryParameter(m.q, gl.QUERY_RESULT) / 1e6;
+    gl.deleteQuery(m.q);
+    if (!(ms > 0) || !m.inView) continue;
+    if (m.drawn >= m.inView) {                                 /* disegno pieno di quello che era in vista */
+      L.fMs = L.fMs && Math.abs(m.inView - L.fN) <= L.fN * 0.02 ? L.fMs * 0.6 + ms * 0.4 : ms; L.fN = m.inView;
+    } else {                                                   /* disegno ridotto */
+      L.pMs = L.pMs && L.pN === m.drawn ? L.pMs * 0.6 + ms * 0.4 : ms; L.pN = m.drawn;
+    }
+    /* in movimento e ancora oltre il traguardo: il tetto scende (mai sotto il 60 % in un colpo solo) */
+    if (L.moving && !L.force && ms > _lodTarget() * 1.1 && m.drawn > LOD_MIN_TRIS) {
+      const c = Math.max(Math.min(_lodCapModel(), Math.round(m.drawn * _lodTarget() / ms)), Math.round(m.drawn * 0.6), LOD_MIN_TRIS);
+      if (c < L.cap && c < m.drawn) L.cap = c;
+    }
+  }
+}
+/* la vista è comandata in questo momento? Mouse (o dito) premuto sul canvas E mosso da poco,
+   rotella appena girata, tasto appena premuto, volo d'inquadratura, modalità cammina. Tasto
+   premuto ma mouse fermo non conta: anche lì la vista scivola a lungo per lo smorzamento */
+addEventListener("pointerdown", (e) => { if (e.target === renderer.domElement) _lod.ptrs.add(e.pointerId); }, true);
+addEventListener("pointermove", () => { if (_lod.ptrs.size) _lod.tPtr = performance.now(); }, true);
+addEventListener("pointerup", (e) => { _lod.ptrs.delete(e.pointerId); }, true);
+addEventListener("pointercancel", (e) => { _lod.ptrs.delete(e.pointerId); }, true);
+addEventListener("blur", () => { _lod.ptrs.clear(); _lod.tKey = -1e9; });
+addEventListener("keydown", () => { _lod.tKey = performance.now(); }, true);   /* tenuto premuto si ripete: prima dopo ~500 ms */
+addEventListener("keyup", () => { _lod.tKey = -1e9; }, true);
+renderer.domElement.addEventListener("wheel", () => { _lod.tWheel = performance.now(); }, { capture: true, passive: true });
+function _lodActive(now) {
+  const L = _lod;
+  return (L.ptrs.size > 0 && now - L.tPtr < 200) || now - L.tWheel < 200 || now - L.tKey < 600 || !!flyAnim || walkMode;
+}
+/* tutto di nuovo in disegno: da fermi, e prima di ogni cattura dell'immagine */
+function _lodRest() {
+  const L = _lod;
+  L.moving = false;
+  for (const mesh of L.touched) {
+    const dr = mesh.geometry.drawRange, ud = mesh.userData;
+    dr.start = 0; dr.count = Infinity;
+    if (ud.edgeObj) ud.edgeObj.visible = ud.model.visible && edgesOn;
+  }
+  L.touched.clear();
+  L.drawn = L.inView;
+}
+/* a ogni fotogramma, dopo l'aggiornamento della camera e prima del disegno */
+function _lodFrame(now) {
+  const L = _lod;
+  if (L.ext) _lodTimeRead();
+  /* «si muove» = dalla posa di riferimento (l'ultima che ha contato come movimento) la vista è
+     cambiata di più di LOD_MOVE_EPS, circa 4 pixel: rotazione, o spostamento rapportato alla
+     distanza dal bersaglio. NON il confronto esatto: lo smorzamento di OrbitControls (e del
+     perno d'orbita) riduce lo spostamento del 12 % a fotogramma senza mai azzerarlo, e la
+     posizione continua a cambiare di frazioni infinitesime per centinaia di fotogrammi dopo
+     il rilascio — con l'uguaglianza esatta il modello restava sfoltito per molti secondi.
+     Il riferimento si aggiorna solo quando la soglia è superata, così una deriva lenta ma
+     lunga si somma e conta.
+     E conta solo il movimento COMANDATO (v. _lodActive): lasciato il mouse la vista scivola
+     ancora per una trentina di fotogrammi (lo smorzamento cala in modo esponenziale: nessuna
+     soglia lo accorcia davvero), ma il modello torna intero dopo LOD_REST_MS, senza aspettare
+     che la scivolata finisca. */
+  const dRot = 1 - Math.abs(L.q.dot(camera.quaternion));       /* ≈ angolo² / 8 */
+  const dPos = L.p.distanceTo(camera.position) / Math.max(camera.position.distanceTo(controls.target), 1e-6);
+  const moved = L.z !== camera.zoom || dRot > LOD_MOVE_EPS * LOD_MOVE_EPS / 8 || dPos > LOD_MOVE_EPS;
+  if (moved) { L.p.copy(camera.position); L.q.copy(camera.quaternion); L.z = camera.zoom; }
+  const go = moved && _lodActive(now);
+  if (go) L.tMove = now;
+  /* che cosa c'è in vista: le mesh degli elementi (bucket interi e zone) la cui sfera d'ingombro
+     tocca l'inquadratura — lo stesso scarto che fa three.js nel disegno; rootGroup è a identità,
+     le sfere valgono in coordinate mondo. Per ognuna la distanza dalla camera, con un minimo di
+     un quarto del raggio quando la camera ci sta dentro o quasi */
+  camera.updateMatrixWorld();
+  L.frustum.setFromProjectionMatrix(L.pm.multiplyMatrices(camera.projectionMatrix, L.vm.copy(camera.matrixWorld).invert()));
+  const lists = L.lists, meshes = L.meshes, scales = L.scales;
+  lists.length = 0; meshes.length = 0; scales.length = 0;
+  let total = 0, inView = 0, nMesh = 0;
+  for (const m of models) {
+    if (!m.visible) continue;
+    for (const mesh of m.meshes) {
+      const rs = mesh.userData.ranges;
+      if (!mesh.visible || !rs.length || rs[0].size === undefined) continue;
+      const n = mesh.geometry.index.count / 3, sph = mesh.geometry.boundingSphere;
+      total += n; nMesh++;
+      if (sph && !L.frustum.intersectsSphere(sph)) continue;
+      lists.push(rs); meshes.push(mesh); inView += n;
+      scales.push(sph ? Math.max(camera.position.distanceTo(sph.center) - sph.radius, sph.radius * 0.25, 1e-6) : 1);
+    }
+  }
+  L.total = total; L.inView = inView; L.nMesh = nMesh;
+  if (!L.on) { if (L.moving || L.touched.size) _lodRest(); L.drawn = inView; return; }
+  if (go && !L.moving) {
+    L.moving = true;
+    L.cap = _lodCapModel();                                    /* dal disegno pieno appena misurato da fermi */
+  } else if (L.moving && now - L.tMove > LOD_REST_MS) _lodRest();
+  if (!L.moving) { L.drawn = inView; return; }
+  const budget = L.force || L.cap;
+  L.s = budget >= inView ? 0 : CAPS.lodThreshold(lists, budget, scales);
+  let drawn = 0;
+  for (let i = 0; i < meshes.length; i++) {
+    const mesh = meshes[i], all = mesh.geometry.index.count / 3, dr = mesh.geometry.drawRange;
+    const k = L.s > 0 ? CAPS.lodPrefix(lists[i], L.s * scales[i]) : all;
+    drawn += k;
+    if (k < all) {
+      dr.start = 0; dr.count = k * 3;
+      L.touched.add(mesh);
+      if (mesh.userData.edgeObj) mesh.userData.edgeObj.visible = false;
+    } else if (dr.count !== Infinity) { dr.start = 0; dr.count = Infinity; }
+  }
+  L.drawn = drawn;
+}
+/* Hook per la QA di zone e sfoltimento (come __apePickQA): NON è API pubblica. force(n) fissa il
+   tetto a n triangoli (0 = regolazione automatica), on(true/false) lo accende e lo spegne, fps(n)
+   cambia il traguardo. */
+window.__apeLodQA = {
+  stats: () => {
+    const L = _lod, r1 = (v) => Math.round(v * 10) / 10;
+    return { on: L.on, timer: !!L.ext, moving: L.moving, force: L.force, fps: L.fps, targetMs: r1(_lodTarget()),
+             cap: L.cap === Infinity ? "tutto" : L.cap, apparent: Math.round(L.s * 1e5) / 1e5,
+             drawn: L.drawn, inView: L.inView, total: L.total, meshes: L.nMesh, meshesInView: L.meshes.length,
+             full: [L.fN, r1(L.fMs)], part: [L.pN, r1(L.pMs)] };
+  },
+  force: (n) => { _lod.force = n > 0 ? Math.round(n) : 0; },
+  on: (v) => { _lod.on = !!v; },
+  fps: (n) => { if (n > 0) _lod.fps = n; return _lod.fps; }
+};
+
 let downXY = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { if (e.button === 0) downXY = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
@@ -8226,7 +8533,8 @@ function _bcfViewpoint(t, vpGuid, cameraXml) {
 /* Cattura un'anteprima PNG inquadrando gli elementi non conformi del topic (evidenza rossa,
    modello pieno) e serializza la camera BCF corrispondente. Ritorna {png(base64), camera(xml)}
    o null se nessun elemento è risolvibile nei modelli caricati. Sincrono: fa un render esplicito
-   e legge subito il canvas (richiede preserveDrawingBuffer sul renderer). */
+   e legge subito il canvas, nello stesso passo (dalla 2.15.1 il renderer non conserva il buffer
+   fra un fotogramma e l'altro: mai un await fra il render e la lettura). */
 function _bcfTopicView(t) {
   if (!models.length || !t.elems || !t.elems.length) return null;
   const sel = [];
@@ -8251,6 +8559,7 @@ function _bcfTopicView(t) {
   camera.up.set(0, 1, 0);
   camera.lookAt(controls.target); // orientamento deterministico (evita il damping di controls)
   camera.updateMatrixWorld(true);
+  _lodRest();                     // snapshot completo anche se la vista si stava ancora muovendo (v2.15.0)
   renderer.render(scene, camera);
   // PNG ridimensionato a max 1280px di larghezza (tiene contenuta la dimensione del .bcf)
   const src = renderer.domElement;
@@ -14952,8 +15261,8 @@ function renderC2dBlock() {
    NB: non è la cattura della finestra del browser — una pagina non può
    fotografare se stessa senza il permesso di condivisione schermo, che su
    decine di opere chiederebbe una conferma a ogni scatto. È la stessa vista,
-   ridisegnata con un render esplicito (preserveDrawingBuffer è già acceso per
-   gli snapshot BCF). */
+   ridisegnata con un render esplicito e letta subito, nello stesso passo (dalla
+   2.15.1 il renderer non conserva il buffer fra un fotogramma e l'altro). */
 function _shotWorkCode() {
   const base = models.map(m => String(m.name || "").replace(/\.[^.]*$/, "")).filter(Boolean);
   if (!base.length) return "verifica";
@@ -15071,6 +15380,7 @@ async function c2dSaveShot() {
   if (!r) { toast(tr("toast.c2dShotNeed")); return; }
   /* piena densità: il LOD di movimento può aver lasciato la nuvola al campione */
   for (const src of PCLOUD.sources) src.points.geometry.setDrawRange(0, src.c2dLimit || src.count);
+  _lodRest();   // e lo sfoltimento del modello (v2.15.0)
   renderer.render(scene, camera);
   const gl = renderer.domElement;
   const c = document.createElement("canvas");

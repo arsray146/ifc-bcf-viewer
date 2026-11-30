@@ -88,7 +88,9 @@ export function packRanges(index, ranges, keep) {
     if (!flags[r]) continue;
     const rg = ranges[r];
     out.set(index.subarray(rg.start * 3, (rg.start + rg.count) * 3), o);
-    kept.push({ start: o / 3, count: rg.count, expressID: rg.expressID });
+    const k = { start: o / 3, count: rg.count, expressID: rg.expressID };
+    if (rg.size !== undefined) k.size = rg.size;                 // grandezza per lo sfoltimento (v2.15.0)
+    kept.push(k);
     o += rg.count * 3;
   }
   return { index: out, ranges: kept };
@@ -112,6 +114,270 @@ export function cullSegments(seg, planes, eps = 1e-4) {
   const res = new Float32Array(k * 6);
   for (let s = 0, w = 0; s < n; s++) if (keep[s]) { res.set(seg.subarray ? seg.subarray(s * 6, s * 6 + 6) : seg.slice(s * 6, s * 6 + 6), w); w += 6; }
   return res;
+}
+
+/* ---- raggio sotto il cursore: solo i triangoli degli ingombri attraversati (v2.14.1) ----
+   Il raycast di three.js prova TUTTI i triangoli di una mesh: sui bucket per materiale del viewer
+   (pochi oggetti da milioni di triangoli) un raggio costava ~40 ms per milione di triangoli, e la
+   rotella ne lancia uno a ogni ripresa. Qui si tengono gli ingombri di ogni elemento (un range del
+   bucket) e, per gli elementi grossi, di ogni blocco di `chunk` triangoli consecutivi; il raggio
+   scorre gli ingombri e restituisce i soli tratti di index da provare. Scarto prudente: nel dubbio
+   (ingombro con NaN, raggio radente entro `pad`) il tratto resta. */
+
+/** Ingombri per il raggio di una geometria indicizzata coi range { start, count } (triangoli) in
+ *  fila a coprire tutto l'index: { rs: start dei range (+ fine), rb: ingombro per range, rc: primo
+ *  blocco di ogni range (+ fine), cb: ingombro per blocco, chunk }. I range fino a `chunk`
+ *  triangoli non hanno blocchi. null se i range non coprono l'index di fila. */
+export function pickBoxes(pos, index, ranges, chunk = 64) {
+  const nR = ranges.length;
+  let at = 0, nC = 0;
+  for (let r = 0; r < nR; r++) {
+    const rg = ranges[r];
+    if (rg.start !== at || !(rg.count >= 0)) return null;
+    at += rg.count;
+    if (rg.count > chunk) nC += Math.ceil(rg.count / chunk);
+  }
+  if (at * 3 !== index.length) return null;
+  const B = pos instanceof Float32Array ? Float32Array : Float64Array;   // min/max di float32 restano esatti
+  const rs = new Uint32Array(nR + 1), rb = new B(nR * 6), rc = new Uint32Array(nR + 1), cb = new B(nC * 6);
+  let c = 0;
+  for (let r = 0; r < nR; r++) {
+    const start = ranges[r].start, count = ranges[r].count, end = (start + count) * 3;
+    const step = (count > chunk ? chunk : Math.max(count, 1)) * 3;
+    rs[r] = start; rc[r] = c;
+    let X0 = Infinity, Y0 = Infinity, Z0 = Infinity, X1 = -Infinity, Y1 = -Infinity, Z1 = -Infinity, bad = false;
+    for (let a = start * 3; a < end; a += step) {
+      const b = Math.min(a + step, end);
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let k = a; k < b; k++) {
+        const v = index[k] * 3, x = pos[v], y = pos[v + 1], z = pos[v + 2];
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (z < z0) z0 = z; if (z > z1) z1 = z;
+        if (x !== x || y !== y || z !== z) x0 = y0 = z0 = x1 = y1 = z1 = NaN;   // vertice non valido: blocco sempre provato
+      }
+      if (count > chunk) { const o = c * 6; cb[o] = x0; cb[o + 1] = y0; cb[o + 2] = z0; cb[o + 3] = x1; cb[o + 4] = y1; cb[o + 5] = z1; c++; }
+      if (x0 !== x0) bad = true;
+      if (x0 < X0) X0 = x0; if (y0 < Y0) Y0 = y0; if (z0 < Z0) Z0 = z0;
+      if (x1 > X1) X1 = x1; if (y1 > Y1) Y1 = y1; if (z1 > Z1) Z1 = z1;
+    }
+    if (bad) X0 = Y0 = Z0 = X1 = Y1 = Z1 = NaN;                     // come il blocco: range sempre provato
+    const o = r * 6; rb[o] = X0; rb[o + 1] = Y0; rb[o + 2] = Z0; rb[o + 3] = X1; rb[o + 4] = Y1; rb[o + 5] = Z1;
+  }
+  rs[nR] = at; rc[nR] = c;
+  return { rs, rb, rc, cb, chunk };
+}
+
+/** Tratti di triangoli [da, a) — di seguito in un array, in ordine — che la semiretta
+ *  { ox, oy, oz, dx, dy, dz } può colpire: quelli dei range e dei blocchi di `acc` (pickBoxes) il cui
+ *  ingombro, allargato di `pad`, è attraversato. I tratti contigui escono uniti. */
+export function pickRuns(acc, ray, pad = 1e-4) {
+  const { rs, rb, rc, cb, chunk } = acc;
+  const ox = ray.ox, oy = ray.oy, oz = ray.oz, dx = ray.dx, dy = ray.dy, dz = ray.dz;
+  const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
+  /* metodo delle lastre; un asse parallelo al raggio chiede solo l'origine dentro la lastra. Ogni
+     confronto è scritto perché un NaN (ingombro non valido) lasci passare */
+  const hit = (b, o) => {
+    let t0 = 0, t1 = Infinity, lo, hi;
+    if (dx === 0) { if (ox < b[o] - pad || ox > b[o + 3] + pad) return false; }
+    else {
+      if (ix > 0) { lo = (b[o] - pad - ox) * ix; hi = (b[o + 3] + pad - ox) * ix; } else { lo = (b[o + 3] + pad - ox) * ix; hi = (b[o] - pad - ox) * ix; }
+      if (lo > t0) t0 = lo; if (hi < t1) t1 = hi;
+      if (t0 > t1) return false;
+    }
+    if (dy === 0) { if (oy < b[o + 1] - pad || oy > b[o + 4] + pad) return false; }
+    else {
+      if (iy > 0) { lo = (b[o + 1] - pad - oy) * iy; hi = (b[o + 4] + pad - oy) * iy; } else { lo = (b[o + 4] + pad - oy) * iy; hi = (b[o + 1] - pad - oy) * iy; }
+      if (lo > t0) t0 = lo; if (hi < t1) t1 = hi;
+      if (t0 > t1) return false;
+    }
+    if (dz === 0) { if (oz < b[o + 2] - pad || oz > b[o + 5] + pad) return false; }
+    else {
+      if (iz > 0) { lo = (b[o + 2] - pad - oz) * iz; hi = (b[o + 5] + pad - oz) * iz; } else { lo = (b[o + 5] + pad - oz) * iz; hi = (b[o + 2] - pad - oz) * iz; }
+      if (lo > t0) t0 = lo; if (hi < t1) t1 = hi;
+      if (t0 > t1) return false;
+    }
+    return true;
+  };
+  const out = [];
+  let ra = 0, rz = 0;                                              // tratto aperto [ra, rz)
+  const nR = rs.length - 1;
+  for (let r = 0; r < nR; r++) {
+    const s = rs[r], e = rs[r + 1];
+    if (e === s || !hit(rb, r * 6)) continue;
+    const c0 = rc[r], c1 = rc[r + 1];
+    if (c1 === c0) {
+      if (s === rz) rz = e; else { if (rz > ra) out.push(ra, rz); ra = s; rz = e; }
+      continue;
+    }
+    for (let c = c0; c < c1; c++) {
+      if (!hit(cb, c * 6)) continue;
+      const a = s + (c - c0) * chunk, z = Math.min(a + chunk, e);
+      if (a === rz) rz = z; else { if (rz > ra) out.push(ra, rz); ra = a; rz = z; }
+    }
+  }
+  if (rz > ra) out.push(ra, rz);
+  return out;
+}
+
+/* ---- sfoltimento in movimento (v2.15.0) ----
+   Il disegno costa in proporzione ai triangoli (misurato: ~1,5 ms per milione su una scheda da
+   ufficio), e i bucket per materiale vanno alla scheda interi. Mentre la vista si muove il viewer
+   disegna solo gli elementi più grandi, quanti ne stanno nel tempo di un fotogramma, e da fermo
+   tutto. Perché basti accorciare il drawRange, senza rifare index, gli elementi di ogni bucket
+   stanno in ordine di grandezza decrescente (sortRangesBySize, al caricamento): «i più grandi»
+   è sempre il tratto iniziale, e packRanges, che tiene l'ordine, conserva la proprietà dopo un
+   nascondi/isola o uno scarto delle sezioni. */
+
+/** Grandezza di ogni range { start, count } (triangoli): il lato del quadrato che ha l'area della
+ *  sua proiezione media. Per un solido convesso la proiezione media è un quarto della superficie
+ *  (Cauchy), quindi non dipende da come l'elemento è girato: una barra d'armatura lunga 6 m resta
+ *  piccola anche se è piegata o in diagonale, dove l'ingombro la farebbe grande. Il valore è
+ *  arrotondato a gradini del 5 %: copie dello stesso pezzo in posti diversi escono dai float con
+ *  grandezze diverse per un soffio, e la soglia ne disegnerebbe alcune sì e altre no, a caso.
+ *  Float32Array; un range con un vertice NaN vale Infinity (nel dubbio si disegna sempre). */
+export function rangeSizes(pos, index, ranges) {
+  const out = new Float32Array(ranges.length);
+  for (let r = 0; r < ranges.length; r++) {
+    const a = ranges[r].start * 3, b = a + ranges[r].count * 3;
+    let a2 = 0;                                                  // somma dei doppi delle aree
+    for (let k = a; k < b; k += 3) {
+      const i = index[k] * 3, j = index[k + 1] * 3, l = index[k + 2] * 3;
+      const ux = pos[j] - pos[i], uy = pos[j + 1] - pos[i + 1], uz = pos[j + 2] - pos[i + 2];
+      const vx = pos[l] - pos[i], vy = pos[l + 1] - pos[i + 1], vz = pos[l + 2] - pos[i + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      a2 += Math.sqrt(cx * cx + cy * cy + cz * cz);
+    }
+    const s = Math.sqrt(a2 / 8);                                 // superficie / 4 = a2 / 8
+    out[r] = s === s ? Math.exp(Math.round(Math.log(s) * 20) / 20) : Infinity;   // log(0) = −∞ → 0
+  }
+  return out;
+}
+
+/** Index e range riordinati dal più grande al più piccolo (a parità resta l'ordine di prima):
+ *  { index (stesso tipo di `index`, lungo quanto i range), ranges: [{ start, count, expressID, size }] }.
+ *  `index` può avere capacità in eccesso oltre l'ultimo range. */
+export function sortRangesBySize(pos, index, ranges) {
+  const size = rangeSizes(pos, index, ranges), n = ranges.length;
+  const ord = new Uint32Array(n);
+  let tot = 0;
+  for (let i = 0; i < n; i++) { ord[i] = i; tot += ranges[i].count * 3; }
+  ord.sort((a, b) => (size[b] - size[a]) || (a - b));            // Infinity − Infinity = NaN → ordine di prima
+  const out = new index.constructor(tot), sorted = new Array(n);
+  let o = 0;
+  for (let i = 0; i < n; i++) {
+    const rg = ranges[ord[i]];
+    out.set(index.subarray(rg.start * 3, (rg.start + rg.count) * 3), o);
+    sorted[i] = { start: o / 3, count: rg.count, expressID: rg.expressID, size: size[ord[i]] };
+    o += rg.count * 3;
+  }
+  return { index: out, ranges: sorted };
+}
+
+/** Triangoli del tratto iniziale fatto dai range di grandezza ≥ s (range in ordine decrescente). */
+export function lodPrefix(ranges, s) {
+  let lo = 0, hi = ranges.length;                                // lo = primo range con size < s
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ranges[m].size >= s) lo = m + 1; else hi = m; }
+  if (lo < ranges.length) return ranges[lo].start;
+  return lo ? ranges[lo - 1].start + ranges[lo - 1].count : 0;
+}
+
+/** La soglia sotto la quale non disegnare per stare in `budget` triangoli, su più liste di
+ *  range (una per mesh, ognuna in ordine decrescente). 0 = ci sta tutto. La soglia è unica per
+ *  tutte le mesh, e gli elementi di pari grandezza restano o spariscono insieme: mille barre
+ *  uguali non si disegnano a metà. Per questo i triangoli disegnati possono stare sotto il budget.
+ *  Con `scales` (una distanza > 0 per lista: quanto è lontana quella mesh) la soglia è una
+ *  grandezza APPARENTE, grandezza / distanza: nella mesh i si disegnano i range di grandezza
+ *  ≥ soglia · scales[i], cioè da vicino restano anche i pezzi piccoli e da lontano no. */
+export function lodThreshold(lists, budget, scales) {
+  let tot = 0, max = 0;
+  for (let i = 0; i < lists.length; i++) {
+    const rs = lists[i];
+    if (!rs.length) continue;
+    const last = rs[rs.length - 1], sc = scales ? scales[i] : 1;
+    tot += last.start + last.count;
+    for (let k = 0; k < rs.length; k++) if (rs[k].size < Infinity) { if (rs[k].size / sc > max) max = rs[k].size / sc; break; }
+  }
+  if (tot <= budget) return 0;
+  let lo = 0, hi = max * 1.001 + 1e-12;                          // f(lo) = tutto > budget; f(hi) = solo gli Infinity
+  for (let it = 0; it < 36; it++) {
+    const mid = (lo + hi) / 2;
+    let f = 0;
+    for (let i = 0; i < lists.length; i++) f += lodPrefix(lists[i], scales ? mid * scales[i] : mid);
+    if (f <= budget) hi = mid; else lo = mid;
+  }
+  return hi;
+}
+
+/* ---- zone (v2.15.0) ----
+   Un bucket per materiale copre tutto il modello: la sua sfera d'ingombro tocca sempre
+   l'inquadratura e three.js lo manda alla scheda intero anche quando si guarda un solo locale.
+   I bucket grandi si dividono in ZONE compatte (elementi vicini fra loro, un numero simile di
+   triangoli per zona): ogni zona è una mesh a sé, coi suoi vertici, e quelle fuori
+   dall'inquadratura three.js le salta da solo. Non si toglie niente di visibile, e rende anche
+   da fermi. La divisione è per elementi interi: un elemento non si spezza mai fra due zone. */
+
+/** Gruppi di range (indici in `ranges`, in ordine crescente) che fanno da zone: si taglia a metà
+ *  dei triangoli lungo l'asse più lungo dei centri degli elementi, finché ogni gruppo sta in
+ *  `maxTris` triangoli o resta un elemento solo. */
+export function zoneGroups(pos, index, ranges, maxTris) {
+  const n = ranges.length, bx = rangeBoxes(pos, index, ranges);
+  const c = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  for (let r = 0; r < n; r++) for (let a = 0; a < 3; a++) {
+    const v = (bx[r * 6 + a] + bx[r * 6 + 3 + a]) / 2;
+    c[a][r] = v === v && Math.abs(v) < Infinity ? v : 0;          // range vuoto o NaN: al centro
+  }
+  const ids = new Uint32Array(n), out = [];
+  for (let i = 0; i < n; i++) ids[i] = i;
+  const rec = (g) => {
+    let tris = 0;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < g.length; i++) {
+      tris += ranges[g[i]].count;
+      for (let a = 0; a < 3; a++) { const v = c[a][g[i]]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+    }
+    if (tris <= maxTris || g.length < 2) { out.push(Uint32Array.from(g).sort()); return; }
+    let ax = 0;
+    for (let a = 1; a < 3; a++) if (hi[a] - lo[a] > hi[ax] - lo[ax]) ax = a;
+    const k = c[ax];
+    g.sort((p, q) => (k[p] - k[q]) || (p - q));                  // centri uguali: ordine di prima
+    let acc = 0, cut = 0;
+    while (cut < g.length - 1 && acc + ranges[g[cut]].count <= tris / 2) acc += ranges[g[cut++]].count;
+    if (!cut) cut = 1;
+    rec(g.subarray(0, cut)); rec(g.subarray(cut));
+  };
+  if (n) rec(ids);
+  return out;
+}
+
+/** Il bucket diviso in zone: [{ pos, nor, index, ranges: [{ start, count, expressID }] }], ognuna
+ *  coi SOLI suoi vertici (stessi tipi degli array in ingresso, che possono avere capacità in
+ *  eccesso). Conta sul fatto che ogni range usa un tratto di vertici suo (nei bucket del viewer
+ *  ogni geometria accoda i propri): se due range condividessero dei vertici, verrebbero copiati
+ *  in tutte e due le zone — giusto lo stesso, solo più memoria. */
+export function splitBucket(pos, nor, index, ranges, maxTris) {
+  const n = ranges.length, vS = new Uint32Array(n), vL = new Uint32Array(n);
+  for (let r = 0; r < n; r++) {
+    const a = ranges[r].start * 3, b = a + ranges[r].count * 3;
+    let lo = Infinity, hi = -1;
+    for (let k = a; k < b; k++) { const v = index[k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (hi >= lo) { vS[r] = lo; vL[r] = hi - lo + 1; }
+  }
+  return zoneGroups(pos, index, ranges, maxTris).map((g) => {
+    let nv = 0, nt = 0;
+    for (let i = 0; i < g.length; i++) { nv += vL[g[i]]; nt += ranges[g[i]].count; }
+    const P = new pos.constructor(nv * 3), N = new nor.constructor(nv * 3), I = new index.constructor(nt * 3), R = [];
+    let vo = 0, io = 0;
+    for (let i = 0; i < g.length; i++) {
+      const r = g[i], rg = ranges[r], a = vS[r], len = vL[r], d = vo - a;
+      P.set(pos.subarray(a * 3, (a + len) * 3), vo * 3);
+      N.set(nor.subarray(a * 3, (a + len) * 3), vo * 3);
+      R.push({ start: io / 3, count: rg.count, expressID: rg.expressID });
+      for (let k = rg.start * 3, e = k + rg.count * 3; k < e; k++) I[io++] = index[k] + d;
+      vo += len;
+    }
+    return { pos: P, nor: N, index: I, ranges: R };
+  });
 }
 
 /**
