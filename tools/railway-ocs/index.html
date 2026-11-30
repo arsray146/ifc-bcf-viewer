@@ -599,7 +599,10 @@ const I18N = {
     "rv.coordTitle": "Coordinate condivise del modello", "rv.coordBody": "Il modello non ha coordinate condivise: i sostegni cadrebbero a {km} km dall'origine interna. Imposto l'origine interna del modello in E {e}, N {n}, quota {z} (nord di progetto = nord reale)? Si fa una volta sola; poi il modello si linka nel federato «da coordinate condivise».",
     "rv.coordGo": "Imposta e piazza", "rv.err.coordsSet": "Le coordinate condivise del modello sono già impostate: non le cambio.",
     "rv.pruneTitle": "Sostegni non più nel progetto", "rv.pruneBody": "Nel modello Revit ci sono {n} elementi piazzati prima da questo progetto che ora non ci sono più. Toglierli?", "rv.pruneGo": "Togli", "rv.pruneDone": "Revit: tolti {n} elementi.",
-    "rv.plStore": "Il progetto si salva anche dentro il modello: riaprendo il file Revit lo ritrovi qui.", "rv.plDoneSt": "Revit: {a} piazzati, {b} aggiornati in {s} s; progetto salvato nel modello.",
+    "rv.plStore": "Il progetto si salva anche dentro il modello: riaprendo il file Revit lo ritrovi qui.",
+    "rv.plFixed": "{n} sostegni usano i valori fissati dal modello Revit al posto dei calcolati.",
+    "su.rvFix": "Dal modello Revit ({n})", "su.rvFixHelp": "Valori presi dal modello Revit: «Piazza in Revit» riscrive questi invece dei calcolati. Il 3D, le sezioni e l'IFC della pagina restano quelli calcolati.",
+    "su.rvFixZ": "Quota dell'origine", "su.rvFixAx": "Asse X in pianta", "su.rvFixType": "Tipo", "su.rvFixKeep": "usa i valori del modello (togli la spunta per tornare ai valori di progetto)", "rv.plDoneSt": "Revit: {a} piazzati, {b} aggiornati in {s} s; progetto salvato nel modello.",
     "rv.stBusy": "Revit: progetto non salvato nel modello (lo ha in mano un altro utente del modello condiviso); i sostegni sono piazzati.",
     "rv.stTitle": "Progetto salvato nel modello", "rv.stBody": "Il modello «{doc}» contiene il progetto «{name}» (salvato col piazzamento il {d}, {n} sostegni), diverso da quello aperto qui. Aprirlo?",
     "rv.stNewer": "Il modello «{doc}» contiene una versione più recente di questo progetto («{name}», salvata col piazzamento il {d}, {n} sostegni), forse da un altro PC. Aprirla?",
@@ -815,7 +818,10 @@ const I18N = {
     "rv.coordTitle": "Model shared coordinates", "rv.coordBody": "The model has no shared coordinates: the supports would fall {km} km from the internal origin. Set the model's internal origin at E {e}, N {n}, level {z} (project north = true north)? It is done once; then the model links into the federation “by shared coordinates”.",
     "rv.coordGo": "Set and place", "rv.err.coordsSet": "The model's shared coordinates are already set: I am not changing them.",
     "rv.pruneTitle": "Supports no longer in the project", "rv.pruneBody": "The Revit model has {n} elements placed earlier by this project that are no longer in it. Remove them?", "rv.pruneGo": "Remove", "rv.pruneDone": "Revit: {n} elements removed.",
-    "rv.plStore": "The project is also saved inside the model: reopen the Revit file and you find it here.", "rv.plDoneSt": "Revit: {a} placed, {b} updated in {s} s; project saved in the model.",
+    "rv.plStore": "The project is also saved inside the model: reopen the Revit file and you find it here.",
+    "rv.plFixed": "{n} supports use the values fixed from the Revit model instead of the computed ones.",
+    "su.rvFix": "From the Revit model ({n})", "su.rvFixHelp": "Values taken from the Revit model: «Place in Revit» writes these instead of the computed ones. The page's 3D, sections and IFC keep the computed ones.",
+    "su.rvFixZ": "Origin elevation", "su.rvFixAx": "Plan X axis", "su.rvFixType": "Type", "su.rvFixKeep": "use the model values (untick to go back to the design values)", "rv.plDoneSt": "Revit: {a} placed, {b} updated in {s} s; project saved in the model.",
     "rv.stBusy": "Revit: project not saved in the model (another user of the shared model owns it); the supports are placed.",
     "rv.stTitle": "Project saved in the model", "rv.stBody": "The model “{doc}” contains the project “{name}” (saved when placing on {d}, {n} supports), different from the one open here. Open it?",
     "rv.stNewer": "The model “{doc}” contains a newer version of this project (“{name}”, saved when placing on {d}, {n} supports), maybe from another PC. Open it?",
@@ -984,15 +990,15 @@ const I18N = {
    ========================================================================= */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import * as C from "./ocs-core.js?v=0.25.0";
-import * as IO from "./ocs-io.js?v=0.25.0";
-import * as K from "./ocs-catalog.js?v=0.25.0";
-import * as AU from "./ocs-stake.js?v=0.25.0";
-import * as RFI from "./ocs-rfi.js?v=0.25.0";
+import * as C from "./ocs-core.js?v=0.26.0";
+import * as IO from "./ocs-io.js?v=0.26.0";
+import * as K from "./ocs-catalog.js?v=0.26.0";
+import * as AU from "./ocs-stake.js?v=0.26.0";
+import * as RFI from "./ocs-rfi.js?v=0.26.0";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 import * as RB from "../common/revit-bridge.js?v=1.6.0";
 
-const TOOL_VERSION = "0.25.0";
+const TOOL_VERSION = "0.26.0";
 const $ = (id) => document.getElementById(id);
 let LANG = "it";
 function tr(k, vars) {
@@ -2914,6 +2920,7 @@ function supEditor(s, def) {
     h += kv(tr("su.vol"), esc(tr("su.volV", { v: nf(R.vol, 2), f: R.found.id, c: nf(R.c1, 2) })));
   }
   if (mast && mens && lv.top < lv.tie - 1e-9) h += `<p class="note warn">${esc(tr("su.short", { h: nf(lv.top - lv.pf, 2), t: nf(lv.tie - lv.pf, 2) }))}</p>`;
+  h += rvFixHtml(R);
   if (s.attrs && Object.keys(s.attrs).length) { h += `<div class="sub">${esc(tr("su.attrs"))}</div>`; for (const [k, v] of Object.entries(s.attrs)) h += kv(k, esc(v)); }
   h += `<div class="secview"><div class="cap">${esc(tr("su.secCap", { n: s.num }))}</div>${supSection(s, R)}</div>`;
   h += psetPreview(s, R);
@@ -2922,6 +2929,19 @@ function supEditor(s, def) {
 }
 /* il portale scelto: montanti, trave (automatica o a mano), DR minime ai due lati, intradosso (PO), binari serviti
    con il loro pendolo (poligonazione e tipo), fondazione, sezione */
+/* valori fissati dal modello Revit (0.26.0, K.rvFixOf): l'elenco e la spunta per toglierli */
+function rvFixHtml(R) {
+  const f = R && R.rvFix;
+  if (!f) return "";
+  const show = (v) => (!v || typeof v !== "object" ? "—" : v.len != null ? nf(+v.len, 3) : v.num != null ? String(v.num) : v.text != null ? String(v.text)
+    : v.type ? v.type.family + " : " + ((v.type.types || [])[0] || "—") : "—");
+  let h = `<div class="sub">${esc(tr("su.rvFix", { n: f.n }))}</div><p class="help">${esc(tr("su.rvFixHelp"))}</p>`;
+  for (const [k, v] of Object.entries(f.params)) h += kv(k, esc(show(v)));
+  if (f.z != null) h += kv(tr("su.rvFixZ"), nf(f.z, 3));
+  if (f.xAxis) h += kv(tr("su.rvFixAx"), nf((Math.atan2(f.xAxis[1], f.xAxis[0]) * 180) / Math.PI, 3) + "°");
+  if (f.types) h += kv(tr("su.rvFixType"), esc(f.types[0]));
+  return h + `<div class="row"><span class="lbl"></span><label class="chk"><input type="checkbox" data-f="rvFix" checked> ${esc(tr("su.rvFixKeep"))}</label></div>`;
+}
 function portalEditor(s, def) {
   const R = supResolved(s), geo = portalGeo(s), auto = R.fixed ? K.beamForFam(R.span, K.beamFam(R.up)) : K.beamFor(R.span);
   const src = (k) => { const v = K.valueSource(s, A.ocs, k); return v.from === "row" ? ` <i class="src" title="${esc(tr("su.fromRow", { n: v.row + 1 }))}">${esc(tr("tt.badge", { n: v.row + 1 }))}</i>` : ""; };
@@ -2972,6 +2992,7 @@ function portalEditor(s, def) {
     const how = x.fromSc ? (x.scOut > 0 ? tr("po.cEdge", { d: nf(x.scOut, 2) }) : tr("po.cSc")) : tr("po.cDef");
     h += kv(tr("po.pil", { s: lab }), esc(tr("po.pilV", { z: nf(z0p + zB, 3), d: nf(dr, 3), c: how })), dr > K.DROP_MAX + 1e-9 || (S.sc.length > 0 && (!x.fromSc || x.scOut > 0)));
   }
+  h += rvFixHtml(R);
   if (s.attrs && Object.keys(s.attrs).length) { h += `<div class="sub">${esc(tr("su.attrs"))}</div>`; for (const [k, v] of Object.entries(s.attrs)) h += kv(k, esc(v)); }
   h += `<div class="secview"><div class="cap">${esc(tr("po.secCap", { n: s.num }))}</div>${portalSection(s, R)}</div>`;
   h += psetPreview(s, R);
@@ -3394,6 +3415,7 @@ function editSupport(s, k, v) {
   else if (k === "rot" || k === "qFl" || k === "xt") { const x = parseNum(v); s[k] = String(v).trim() === "" ? null : Number.isFinite(x) ? x : s[k]; }
   else if (k === "rvType") s.rvType = v || null;
   else if (k === "slots") { if (!v) s.slots = null; }
+  else if (k === "rvFix") { if (!v) s.rvFix = null; }                   // 0.26.0: si torna ai valori di progetto
   // portale
   else if (k === "up") s.up = K.PORTAL_UPS.includes(v) ? v : "PO";
   else if (k === "beam") s.beam = v || null;
@@ -4435,7 +4457,7 @@ function ifcDialog() {
 async function exportIfc(o, railStep) {
   busy(tr("ix.busy")); await frame();
   try {
-    const X = await import("./ocs-ifc.js?v=0.25.0");
+    const X = await import("./ocs-ifc.js?v=0.26.0");
     const tpl = psetTpl();
     const labels = { site: tr("ifc.site"), railway: tr("ifc.railway"), mast: tr("ifc.mast"), portal: tr("ifc.portal"), stem: tr("ifc.stem"), plate: tr("ifc.plate"),
       mens: tr("ifc.mens"), tie: tr("ifc.tie"), susp: tr("ifc.susp"), pend: tr("ifc.pend"), found: tr("ifc.found"), beam: tr("ifc.beam"), pole: tr("ifc.pole"), trafo: tr("ifc.trafo"),
@@ -4856,16 +4878,18 @@ const RV_WARN = {
 };
 function revitPlaceItems() {
   const items = [], skips = {}, warns = {}, r4 = (v) => Math.round(v * 1e4) / 1e4, r9 = (v) => Math.round(v * 1e9) / 1e9;
+  let fixed = 0;
   for (const id of SUPG.keys()) {
     const s = supById(id), t = s && trackById(s.track);
     if (!t) continue;
     const R = supResolved(s), it = K.revitItem(R, C.revitFrame(derivedOf(t).T, s, R));
     if (it.skip) { skips[it.skip] = (skips[it.skip] || 0) + 1; continue; }
     for (const w of it.warn) warns[w] = (warns[w] || 0) + 1;
+    if (it.rvFixed) fixed++;
     items.push({ id: String(s.id), family: it.family, types: it.types, origin: it.origin.map(r4), xAxis: it.xAxis.map(r9), params: it.params,
       comments: [s.num, t.name, prog(t.s0 + s.u)].filter((x) => x != null && x !== "").join(" · ") });
   }
-  return { items, skips, warns };
+  return { items, skips, warns, fixed };
 }
 function revitPlace() {
   const P = revitPlaceItems();
@@ -4874,6 +4898,7 @@ function revitPlace() {
   let body = `<p>${esc(tr("rv.plBody", { n: ni(P.items.length), doc: RB.docLabel(REVIT && REVIT.doc) || "—" }))}</p>`;
   if (Object.keys(P.skips).length) body += `<p>${esc(tr("rv.plSkip"))}</p><ul>${li(P.skips, RV_SKIP)}</ul>`;
   if (Object.keys(P.warns).length) body += `<p>${esc(tr("rv.plWarn"))}</p><ul>${li(P.warns, RV_WARN)}</ul>`;
+  if (P.fixed) body += `<p>${esc(tr("rv.plFixed", { n: ni(P.fixed) }))}</p>`;
   if (RB.can(REVIT, "store.get")) body += `<p class="help">${esc(tr("rv.plStore"))}</p>`;
   dlgOpen(tr("rv.plTitle"), body, [{ label: tr("prj.cancel"), run: dlgClose }, { label: tr("rv.plGo"), primary: true, run: () => { dlgClose(); revitPlaceSend(P.items); } }]);
 }

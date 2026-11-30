@@ -249,7 +249,7 @@ export function resolveSupport(sup, def = TRACK_DEFAULTS, geo = null, lev = null
   return {
     rfi: cfg === "AGGR" ? null : rfiMastOf(m, dbl, mens, sup.sosp, cfg),
     cfg, hasMast, nMens, mast: M, dbl, gap: dbl ? doubleGap(m) : 0, dr, stag, hm, hw: +pick("hw"), baseDz: B.baseDz, pilOut, fromSc: B.fromSc, sc: B.sc, scOut: B.scOut,
-    drop: -B.baseDz, dropOver: hasMast && !noFound && -B.baseDz > DROP_MAX + 1e-9, noFound, qFl, rot: filled(sup.rot) ? +sup.rot : 0,
+    drop: -B.baseDz, dropOver: hasMast && !noFound && -B.baseDz > DROP_MAX + 1e-9, noFound, qFl, rot: filled(sup.rot) ? +sup.rot : 0, rvFix: rvFixOf(sup),
     mens, Lauto: sup.L == null || sup.L === "", Lshort: nMens > 0 && L < auto.L - 1e-9, tir: tiranteFor(L),
     sosp: sup.sosp || "", susp: nMens ? susp : [], ties, xtFix: filled(sup.xt),
     found: f, c1, vol: hasMast && !noFound ? foundationVolume(f, c1) : 0,
@@ -364,7 +364,7 @@ export function resolvePortal(p, def = TRACK_DEFAULTS, geo = [], lev = null) {
     kind: "portal", rfi, up, mast: M, dbl: dblP, gap: dblP ? doubleGap(M) : 0, pole, w, beam, Bauto: !filled(p.beam), short: beam.L < span - 1e-9, span,
     fixed: !!fx, qL, qR, aL, aR, phi: Math.atan2(aR - aL, qL - qR),
     drL: qL - w / 2 - HALF_GAUGE - top.q, drR: bot.q - HALF_GAUGE - (qR + w / 2), drLmin: drL, drRmin: drR,
-    zBaseL, zBaseR, hb, H, hw, baseDz, susp, sospRfi, slotsFix, flip, rot: filled(p.rot) ? +p.rot : 0, found: f, c1, vol: 2 * foundationVolume(f, c1),
+    zBaseL, zBaseR, hb, H, hw, baseDz, susp, sospRfi, slotsFix, flip, rot: filled(p.rot) ? +p.rot : 0, rvFix: rvFixOf(p), found: f, c1, vol: 2 * foundationVolume(f, c1),
     pilOut, fromSc: bL.fromSc || bR.fromSc, scL: bL, scR: bR, dropL, dropR, dropOver: Math.max(dropL, dropR) > DROP_MAX + 1e-9,
     fits: M ? foundationFits(f, M) : true,
   };
@@ -521,7 +521,29 @@ const revitMensLen = (t) => +((String(t).match(/_L(\d+)$/) || [])[1] || 0) / 100
    a 1,00 sopra la mensola), spanRange (luce fuori dal campo delle travi MEC), spanType (nessun tipo di portale con
    quella luce entro 5 cm), portalSusp (più binari serviti delle sospensioni della famiglia: vanno i primi dal pilone 1),
    portalMast (0.24.0: nel portale su 2 × LSU22 il palo del sostegno annidato è di tipo, REVIT.mec2Mast) */
+/* valori fissati dal modello Revit (0.26.0, sup.rvFix): quando il modello è la fonte (sostegni cambiati a mano in
+   Revit), «Piazza in Revit» riscrive quelli invece dei calcolati: params = parametri dell'add-in ({ len } { num }
+   { text } { type: { family, types } }) che sostituiscono i calcolati, z = quota dell'origine (coordinate condivise),
+   xAxis = asse X in pianta, types = tipo della famiglia. Il 3D, l'IFC e le sezioni della pagina restano quelli
+   calcolati. Togliendoli si torna ai valori di progetto */
+export function rvFixOf(sup) {
+  const f = sup && sup.rvFix;
+  if (!f || typeof f !== "object") return null;
+  const params = f.params && typeof f.params === "object" ? f.params : {};
+  const z = Number.isFinite(f.z) ? f.z : null, xAxis = Array.isArray(f.xAxis) && f.xAxis.length === 2 && f.xAxis.every(Number.isFinite) ? f.xAxis : null;
+  const types = Array.isArray(f.types) && f.types.length ? f.types.map(String) : null;
+  const n = Object.keys(params).length + (z != null) + (xAxis != null) + (types != null);
+  return n ? { params, z, xAxis, types, n } : null;
+}
+
 export function revitItem(R, F) {
+  const it = revitItemCalc(R, F), f = R && R.rvFix;
+  if (!f || it.skip) return it;
+  return { ...it, types: f.types || it.types, origin: f.z != null ? [it.origin[0], it.origin[1], f.z] : it.origin, xAxis: f.xAxis || it.xAxis,
+    params: { ...it.params, ...f.params }, rvFixed: f.n };
+}
+
+function revitItemCalc(R, F) {
   if (!R || !F) return { skip: "geom" };
   const origin = [F.origin.x, F.origin.y, F.origin.z], xAxis = F.xAxis, warn = [];
   if (R.kind === "portal") {
