@@ -9,7 +9,7 @@
    Le coppie di coordinate sono «Nord Est» come vuole la specifica; si
    prova anche l'ordine scambiato e si tiene quello che chiude le giunzioni.
    ========================================================================= */
-import { hAlign, hJunctions, profileV, projectOn, nearestTracks, drFromAxis, trackFrame, GAUGE_HALF } from "./ocs-core.js?v=0.24.0";
+import { hAlign, hJunctions, profileV, projectOn, nearestTracks, drFromAxis, trackFrame, GAUGE_HALF } from "./ocs-core.js?v=0.25.0";
 
 /* ---- XML minimo: elementi, attributi, testo (niente DTD, niente namespace) ---- */
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -615,13 +615,22 @@ export function portalSpec(text) {
   return { up, mast: lsu ? "LSU" + lsu[1] + (lsu[2] || "b").toLowerCase() : null, dbl: up === "LSU" && dbl };
 }
 /* la configurazione del sostegno nel testo del tipo (0.24.0, ocs-catalog SUPPORT_CFGS; blocchi Satferr
-   PALO_LS_SOLO_MENSOLA, «SENZA MENSOLA», sostegni a 2 mensole): "SOLO" | "SM" | "2M" | "" */
+   PALO_LS_SOLO_MENSOLA, «SENZA MENSOLA», sostegni a 2 mensole; 0.25.0 «AGGRAPPATO»): "SOLO" | "SM" | "2M" | "AGGR" | "" */
 export function cfgOf(text) {
   const t = String(text == null ? "" : text);
   if (/solo[\s_-]*mensola/i.test(t)) return "SOLO";
+  if (/aggrappat/i.test(t) && !/flangiat/i.test(t)) return "AGGR";    // 0.25.0: «AGGRAPPATO - 1 MENSOLA» (palo LSU-S al muro)
   if (/senza[\s_-]*mensol/i.test(t)) return "SM";
   if (/(^|[^0-9])2[\s_-]*mensole|due[\s_-]*mensole|doppia[\s_-]*mensola/i.test(t)) return "2M";
   return "";
+}
+/* il palo tubolare nel testo del tipo (0.25.0, ocs-catalog TUBES): «FLANGIATO» (Tipo_mensola Satferr dei pali sotto le
+   pensiline) → "D400"; blocco PALO_M_… (palo M) → "D267"; altrimenti null */
+export function tubeOf(text) {
+  const t = String(text == null ? "" : text);
+  if (/flangiat/i.test(t)) return "D400";
+  if (/PALO[\s_]M[\s_]|palo\s+M\b/i.test(t)) return "D267";
+  return null;
 }
 /* righe → sostegni: { row, num, num2, sta, E, N, xy, E2, N2, xy2, side, dr, mast, dbl, cfg, portal, spec, Lb, L, L2,
    found, hw, stag, track, attrs, warn: [] }. portal = due coppie di coordinate (o, senza, un tipo da portale: si
@@ -649,6 +658,9 @@ export function tableRecords(rows, head, map, opt = {}) {
     rec.dbl = !rec.portal && rec.spec.dbl;                  // palo doppio («PALO_DOPPIO_2xLSU», «2xLSU24»)
     // configurazione (0.24.0): i pali doppi del catalogo sono senza mensola
     rec.cfg = rec.portal ? "" : cfgOf(kind) || (rec.dbl ? "SM" : "");
+    // palo tubolare (0.25.0): il testo vince sul tipo di palo scritto (il flangiato Satferr ha «LSU22» nel blocco)
+    const tb = rec.portal || rec.dbl ? null : tubeOf(kind);
+    if (tb && masts.has(tb)) { if (ms) rec.attrs[String(hdr[map.mast] || "").trim() || "mast"] = ms; rec.mast = tb; rec.cfg = ""; }
     if (!rec.portal && !rec.mast && rec.spec.up === "LSU" && (rec.dbl || !ms) && masts.has(rec.spec.mast)) rec.mast = rec.spec.mast;
     if (ms && !rec.portal && !(rec.mast && masts.has(rec.mast))) { warn.push("mast"); rec.mast = null; rec.attrs[hdr[map.mast] || "mast"] = ms; }
     if (blk) rec.attrs[String(hdr[map.block] || "").trim() || "block"] = blk;

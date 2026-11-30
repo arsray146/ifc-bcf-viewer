@@ -35,7 +35,23 @@ export const LSU_SPECS = {
   22: { upn: { b: 0.08, tw: 0.009, tf: 0.0125 }, plate: { a: 0.58, b: 0.58, t: 0.04 }, lat: 0.024, bolt: 0.052, kg: { a: 700, b: 790, c: 960 } },
   24: { upn: { b: 0.085, tw: 0.0095, tf: 0.013 }, plate: { a: 0.73, b: 0.68, t: 0.045 }, lat: 0.024, bolt: 0.052, kg: { a: 840, b: 945, c: 1135 } },
 };
+/* pali tubolari (0.25.0, catalogo RFI di novembre 2026, sostegni_LSU/specifica.md: SEGNAPOSTO, nessuna tavola RFI di palo
+   tubolare): «D267» palo M Ø267 × 8 sul plinto (Satferr PALO_M_BLOCCO, palo 72: RFI_Sostegno_PaloM_D267; piastra
+   580 × 580 × 30, tirafondi come LSU14-16, fusto 9600 come un «b»); «D400» flangiato Ø400 × 10 appeso all'intradosso
+   della pensilina (Satferr «FLANGIATO - 1 MENSOLA»: RFI_SostegnoFlangiato_D400): niente fondazione, flangia
+   600 × 600 × 25 in alto alla quota sup.qFl dal supercompattato (di partenza QFL 8,50, ASSUNTA), tubo fino a
+   TUBE_BELOW sotto la mensola. size = null: non sono LSU (niente UPN, niente famiglia annidata del sito: geometria del tool) */
+export const TUBES = {
+  D267: { id: "D267", tube: true, size: null, h: "", w: 0.267, d: 0.267, H: 9.6, plate: { a: 0.58, b: 0.58, t: 0.03 }, bolts: { D: 0.4, E: 0.4 }, kg: null },
+  D400: { id: "D400", tube: true, hang: true, size: null, h: "", w: 0.4, d: 0.4, H: 2.0, plate: { a: 0.6, b: 0.6, t: 0.025 }, bolts: null, kg: null },
+};
+export const QFL = 8.5;                                   // flangia del D400 sul supercompattato (RFI_SostegnoFlangiato_D400, ASSUNTA)
+export const TUBE_BELOW = 0.5;                            // il D400 arriva tanto sotto la mensola (Sotto_mensola della famiglia)
+/* aggrappati (0.25.0, E 65090 a, E 65098 a: RFI_SostegnoAggrappato_<gruppo>-S): palo LSU-S senza piastra, stretto al muro
+   da due collari, il superiore all'origine della famiglia (sul supercompattato) e la base AGGR_BASE più giù */
+export const AGGR_BASE = 1.64;
 export function mastType(id) {
+  if (TUBES[id]) return { ...TUBES[id], plate: { ...TUBES[id].plate } };
   const m = /^LSU(\d{2})([abc])$/.exec(String(id || ""));
   if (!m || !MAST_SIZES.includes(+m[1])) return null;
   const size = +m[1], h = m[2], sp = LSU_SPECS[size];
@@ -64,8 +80,11 @@ export const doubleGap = (m) => (m && m.size === 24 ? DOUBLE_GAP_24 : DOUBLE_GAP
           sovrapposizione, sulla staffa doppia (RFI_Sostegno_<gruppo>_2M, SEGNAPOSTO: staffa e interasse assunti);
    "SM"   palo e fondazione senza mensola (RFI_Sostegno_<gruppo>_SM; i pali doppi del catalogo sono così);
    "SOLO" la sola mensola su un sostegno esistente (RFI_SoloMensola_<gruppo>, Satferr PALO_LS_SOLO_MENSOLA): niente
-          palo né fondazione, il tipo di palo dice solo su che palo si monta (larghezza, attacchi) */
-export const SUPPORT_CFGS = ["", "2M", "SM", "SOLO"];
+          palo né fondazione, il tipo di palo dice solo su che palo si monta (larghezza, attacchi);
+   "AGGR" (0.25.0) palo LSU-S aggrappato a un muro con una mensola (RFI_SostegnoAggrappato_<gruppo>-S, Satferr
+          «AGGRAPPATO - 1 MENSOLA»): niente fondazione.
+   Con una sospensione in più (sup.susp) il palo con mensola è la famiglia «_2S» (due sospensioni in linea, 0.25.0) */
+export const SUPPORT_CFGS = ["", "2M", "SM", "SOLO", "AGGR"];
 export const INTERASSE_2M = 0.28;
 
 /* ---- mensole e tiranti --------------------------------------------------- */
@@ -164,6 +183,7 @@ export const foundation = (id) => FOUNDATIONS.find((f) => f.id === id) || null;
 /* i tirafondi del blocco vanno bene per il palo? (LSU24: 550 × 500; gli altri 400 × 400) */
 export function foundationFits(f, m) {
   if (!f || !m) return false;
+  if (!m.bolts) return true;                              // D400 appeso: niente tirafondi
   const need = m.bolts;
   return (f.bolts.D === need.D && f.bolts.E === need.E) || (!!f.bolts24 && f.bolts24.D === need.D && f.bolts24.E === need.E);
 }
@@ -210,20 +230,30 @@ export function resolveSupport(sup, def = TRACK_DEFAULTS, geo = null, lev = null
   const auto = mensolaFor(dr, stag, susp);
   const L = sup.L != null && sup.L !== "" ? +sup.L : auto.L;
   const mens = MENSOLE.find((x) => Math.abs(x.L - L) < 1e-6) || { L, code: "—" };
-  const cfg = SUPPORT_CFGS.includes(sup.cfg) ? sup.cfg : "", dbl = !!sup.dbl && cfg !== "SOLO";
-  let f = foundation(dbl && !filled(sup.found) && DOUBLE_FOUND[m.size] ? DOUBLE_FOUND[m.size] : pick("found"));
+  // 0.25.0: pali tubolari (TUBES) solo con una mensola e singoli; «AGGR» solo sui pali LSU
+  const cfg = m.tube || !SUPPORT_CFGS.includes(sup.cfg) ? "" : sup.cfg;
+  const dbl = !!sup.dbl && cfg !== "SOLO" && cfg !== "AGGR" && !m.tube;
+  let f = foundation(dbl && !filled(sup.found) && DOUBLE_FOUND[m.size] ? DOUBLE_FOUND[m.size] : m.id === "D267" && !filled(sup.found) ? "P8M" : pick("found"));
   if (!f) f = foundation(TRACK_DEFAULTS.found);
   const c1 = Math.max(f.C1min, Math.min(f.C1max, +pick("c1")));
   const pilOut = +pick("pilOut"), B = baseFrom(lev, pilOut, +pick("baseDz"));
   const hasMast = cfg !== "SOLO", nMens = cfg === "SM" ? 0 : cfg === "2M" ? 2 : 1;
+  // senza fondazione (0.25.0): l'aggrappato (muro) e il flangiato D400 (appeso alla pensilina)
+  const noFound = hasMast && (cfg === "AGGR" || !!m.hang), hm = +pick("hm");
+  const qFl = m.hang ? (filled(sup.qFl) ? +sup.qFl : QFL) : null;
+  const M = m.hang ? { ...m, H: Math.max(0.5, qFl - (hm - B.baseDz + pilOut) + TUBE_BELOW) } : m;   // = Lunghezza_palo della famiglia
+  // tiranti: uno per sospensione; sup.xt (0.25.0, Attacco_tirante scelto a mano nel modello) = attacco sulla mensola di
+  // quello alla punta, dall'inizio della mensola
+  const ties = nMens ? tiesFor(L, dr, [{ off: 0, stag }, ...susp]) : [];
+  if (ties.length && filled(sup.xt)) { const far = ties.reduce((a, t, i) => (t.xt > ties[a].xt ? i : a), 0); ties[far] = { ...ties[far], xt: Math.max(0.3, Math.min(L, +sup.xt)) }; }
   return {
-    rfi: rfiMastOf(m, dbl, mens, sup.sosp, cfg),
-    cfg, hasMast, nMens, mast: m, dbl, gap: dbl ? doubleGap(m) : 0, dr, stag, hm: +pick("hm"), hw: +pick("hw"), baseDz: B.baseDz, pilOut, fromSc: B.fromSc, sc: B.sc, scOut: B.scOut,
-    drop: -B.baseDz, dropOver: hasMast && -B.baseDz > DROP_MAX + 1e-9,
+    rfi: cfg === "AGGR" ? null : rfiMastOf(m, dbl, mens, sup.sosp, cfg),
+    cfg, hasMast, nMens, mast: M, dbl, gap: dbl ? doubleGap(m) : 0, dr, stag, hm, hw: +pick("hw"), baseDz: B.baseDz, pilOut, fromSc: B.fromSc, sc: B.sc, scOut: B.scOut,
+    drop: -B.baseDz, dropOver: hasMast && !noFound && -B.baseDz > DROP_MAX + 1e-9, noFound, qFl, rot: filled(sup.rot) ? +sup.rot : 0,
     mens, Lauto: sup.L == null || sup.L === "", Lshort: nMens > 0 && L < auto.L - 1e-9, tir: tiranteFor(L),
-    sosp: sup.sosp || "", susp: nMens ? susp : [], ties: nMens ? tiesFor(L, dr, [{ off: 0, stag }, ...susp]) : [],
-    found: f, c1, vol: hasMast ? foundationVolume(f, c1) : 0,
-    fits: !hasMast || foundationFits(f, m),
+    sosp: sup.sosp || "", susp: nMens ? susp : [], ties, xtFix: filled(sup.xt),
+    found: f, c1, vol: hasMast && !noFound ? foundationVolume(f, c1) : 0,
+    fits: !hasMast || noFound || foundationFits(f, m),
     eq: { trafo: !!(sup.eq && sup.eq.trafo), sez: !!(sup.eq && sup.eq.sez), trafoSpec: EQUIPMENT.trafo, sezSpec: EQUIPMENT.sez },
   };
 }
@@ -309,9 +339,12 @@ export function resolvePortal(p, def = TRACK_DEFAULTS, geo = [], lev = null) {
   // famiglia RFI (0.17.0, PIANO §23): rigida e piana come in Revit, sul supercompattato del pilone 1 (montante destro,
   // = revitFrame): testa delle due fondazioni, intradosso della trave e fondazione vengono dalla famiglia
   // 0.24.0: anche i portali MEC tipo C su 2 × LSU22 (RFI_Portale_MEC_C_2xLSU22, fondazioni P8D)
+  // 0.25.0: anche i MEC tipo C su (1+1) LSU24 (RFI_Portale_MEC_C_LSU24, C14…C17, fondazioni P8M) e il tipo Revit scelto a
+  // mano (p.rvType: la trave della famiglia anche fuori dal campo della luce, come nel modello)
   const dblP = !!(M && p.dbl);
-  const rfi = rfiPortalOf(M ? (dblP && M.size === 22 ? "2xLSU22" : "LSU") : up, Math.hypot(qL - qR, aL - aR));
-  const RP = rfi && RFI_PORTALS[rfi.kind === "MEC2" ? "MEC2" : rfi.kind === "MEC" ? "MEC" : "PO"], sc1 = bR.baseDz - pilOut;
+  const rfi = rfiPortalOf(M ? (dblP && M.size === 22 ? "2xLSU22" : !dblP && M.size === 24 ? "LSU24" : "LSU") : up, Math.hypot(qL - qR, aL - aR), p.rvType);
+  // 0.25.0: p.flip = pilone 1 (origine della famiglia) sul montante sinistro, come messo a mano nel modello
+  const flip = !!p.flip, RP = rfi && RFI_PORTALS[["MEC2", "MEC24", "MEC"].includes(rfi.kind) ? rfi.kind : "PO"], sc1 = (flip ? bL : bR).baseDz - pilOut;
   const zBaseR = RP ? sc1 + RP.out : bR.baseDz, zBaseL = RP ? zBaseR : bL.baseDz, dropL = top.dz - zBaseL, dropR = bot.dz - zBaseR;
   if (RP) { pilOut = RP.out; beam = { ...beam, h: RP.h, w: RP.w }; }
   let hb, H;                                              // intradosso della trave e altezza dei montanti (dalla piastra)
@@ -319,7 +352,11 @@ export function resolvePortal(p, def = TRACK_DEFAULTS, geo = [], lev = null) {
   else { hb = RP ? sc1 + RP.hb : filled(p.hb) ? +p.hb : PORTAL_DEFAULTS.hb; H = null; }
   const stag0 = +pick("stag"), pend = p.pend || {};
   const susp = trk.map((t) => { const x = pend[t.id] || {}; return { track: t.id, q: t.q, dz: t.dz, stag: filled(x.stag) ? +x.stag : stag0, type: x.type || "" }; });
-  const sospRfi = RP ? portalSuspSlots(rfi.kind, susp, hw, { qL, qR, aL, aR }, sc1) : null;
+  let sospRfi = RP ? portalSuspSlots(rfi.kind, susp, hw, { qL, qR, aL, aR }, sc1, flip) : null;
+  // posizioni delle sospensioni scritte a mano (0.25.0, p.slots = [{ y, pol, vis }] lette dal modello Revit): valgono
+  // al posto di quelle dai binari serviti, se sono tante quante le posizioni della famiglia
+  const slotsFix = !!(sospRfi && Array.isArray(p.slots) && p.slots.length === sospRfi.slots.length && p.slots.every((x) => x && Number.isFinite(+x.y)));
+  if (slotsFix) sospRfi = { ...sospRfi, over: false, slots: p.slots.map((x, i) => ({ y: +x.y, pol: Number.isFinite(+x.pol) ? +x.pol : 0, vis: !!x.vis, track: x.vis ? (sospRfi.slots[i] || {}).track ?? null : null })) };
   let f = RP ? RP.found : foundation(dblP && !filled(p.found) && DOUBLE_FOUND[M.size] ? DOUBLE_FOUND[M.size] : pick("found"));
   if (!f) f = foundation(TRACK_DEFAULTS.found);
   const c1 = Math.max(f.C1min, Math.min(f.C1max, +pick("c1")));
@@ -327,7 +364,7 @@ export function resolvePortal(p, def = TRACK_DEFAULTS, geo = [], lev = null) {
     kind: "portal", rfi, up, mast: M, dbl: dblP, gap: dblP ? doubleGap(M) : 0, pole, w, beam, Bauto: !filled(p.beam), short: beam.L < span - 1e-9, span,
     fixed: !!fx, qL, qR, aL, aR, phi: Math.atan2(aR - aL, qL - qR),
     drL: qL - w / 2 - HALF_GAUGE - top.q, drR: bot.q - HALF_GAUGE - (qR + w / 2), drLmin: drL, drRmin: drR,
-    zBaseL, zBaseR, hb, H, hw, baseDz, susp, sospRfi, found: f, c1, vol: 2 * foundationVolume(f, c1),
+    zBaseL, zBaseR, hb, H, hw, baseDz, susp, sospRfi, slotsFix, flip, rot: filled(p.rot) ? +p.rot : 0, found: f, c1, vol: 2 * foundationVolume(f, c1),
     pilOut, fromSc: bL.fromSc || bR.fromSc, scL: bL, scR: bR, dropL, dropR, dropOver: Math.max(dropL, dropR) > DROP_MAX + 1e-9,
     fits: M ? foundationFits(f, M) : true,
   };
@@ -364,6 +401,16 @@ export const REVIT = {
   // travi tipo C su 2 × LSU22 (E 64923 f.3; C14 esclusa nel catalogo: serve l'elemento CC6): tipo, campo di luce (m)
   mec2: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].map((n) => ({ family: "RFI_Portale_MEC_C_2xLSU22", type: "C" + n, min: n - 1, max: n })),
   mec2Mast: "LSU22b",                                    // il palo del sostegno 2xLSU22 annidato (di tipo: b nel catalogo)
+  // 0.25.0, catalogo di novembre 2026 (sostegni_LSU/specifica.md, portali_MEC_C/specifica.md), tutti SEGNAPOSTO:
+  // portali MEC tipo C su (1+1) LSU24 (campo «13÷17», un palo LSU24b per parte su P8M), palo doppio 2 × LSU22 con una
+  // mensola sul primo palo (origine sul palo con la mensola, il secondo a +1,10 lungo X), aggrappati LSU-S, palo M Ø267,
+  // flangiato Ø400, due sospensioni in linea («_2S»: Interasse_binari e Poligonazione_2 d'istanza)
+  mec24: [14, 15, 16, 17].map((n) => ({ family: "RFI_Portale_MEC_C_LSU24", type: "C" + n, min: n - 1, max: n })),
+  mec24Mast: "LSU24b",
+  double1M: { 22: "RFI_PaloDoppio_2xLSU22_1M" },
+  aggrFamily: { 14: "RFI_SostegnoAggrappato_LSU14-16-S", 16: "RFI_SostegnoAggrappato_LSU14-16-S", 18: "RFI_SostegnoAggrappato_LSU18-22-S", 20: "RFI_SostegnoAggrappato_LSU18-22-S", 22: "RFI_SostegnoAggrappato_LSU18-22-S" },
+  tubeFamily: { D267: "RFI_Sostegno_PaloM_D267", D400: "RFI_SostegnoFlangiato_D400" },
+  suffix2S: "_2S",
   plinto: "RFI_Plinto_LSU", mensola: "RFI_Mensola_D76x5",
   mensole: ["768-427_L3800", "768-437_L6000", "768-439_L7000", "768-811_L9000", "768-810_L12500"],
   tieDh: 1.0,
@@ -378,18 +425,18 @@ export const REVIT = {
   portalSospType: "SN620_BN780_2x1100",                  // la sospensione nei portali: tipo fisso (Satferr PT20-21)
   // sospensioni dei portali (0.23.0): posizioni per famiglia, asse della mensola sopra il filo (38 + braccio BN780),
   // posizioni nascoste 1,00 oltre una visibile (istanze coincidenti: avviso di doppio conteggio in Revit)
-  portalSusp: { MEC: 4, MEC2: 4, ORM: 4, TRAL: 2 }, portalWire: 0.818, portalHidden: 1.0,
+  portalSusp: { MEC: 4, MEC2: 4, MEC24: 4, ORM: 4, TRAL: 2 }, portalWire: 0.818, portalHidden: 1.0,
 };
 /* le sospensioni della famiglia di un portale (kind MEC | ORM | TRAL): i binari serviti (susp di resolvePortal) in
    ordine dal pilone 1 (montante destro), i primi REVIT.portalSusp[kind]; mensola unica alla media dei fili + portalWire.
    m = { qL, qR, aL, aR } assi dei montanti, sc = supercompattato del pilone 1 (origine della famiglia) sul piano del
    ferro del binario di riferimento. → { hm (asse della mensola sul piano del ferro), zm (sull'origine della famiglia),
    slots: [{ y (dal pilone 1 lungo la trave), pol (+ verso il pilone 1), vis, track }] lunghe quante le posizioni,
-   over (binari in più delle posizioni) } */
-export function portalSuspSlots(kind, susp, hw, m, sc) {
+   over (binari in più delle posizioni) }. flip (0.25.0) = pilone 1 sul montante sinistro: y e poligonazione da quello */
+export function portalSuspSlots(kind, susp, hw, m, sc, flip = false) {
   const n = REVIT.portalSusp[kind] || 0, c = Math.cos(Math.atan2(m.aR - m.aL, m.qL - m.qR));
-  const qm = (m.qL + m.qR) / 2, half = Math.hypot(m.qL - m.qR, m.aL - m.aR) / 2;
-  const vis = susp.map((x) => ({ y: (x.q - qm) / c + half, pol: -x.stag / c, vis: true, track: x.track, dz: x.dz }))
+  const qm = (m.qL + m.qR) / 2, half = Math.hypot(m.qL - m.qR, m.aL - m.aR) / 2, sg = flip ? -1 : 1;
+  const vis = susp.map((x) => ({ y: (sg * (x.q - qm)) / c + half, pol: (-sg * x.stag) / c, vis: true, track: x.track, dz: x.dz }))
     .sort((a, b) => a.y - b.y).slice(0, n);
   const hm = vis.reduce((a, x) => a + x.dz + hw, 0) / Math.max(1, vis.length) + REVIT.portalWire;
   const slots = vis.map(({ dz, ...x }) => x);
@@ -429,17 +476,22 @@ export const RFI_PORTALS = {
   // 0.24.0, portali MEC tipo C su 2 × LSU22 (genera_2xLSU22.py): plinto P8D con la testa dei pilastrini a +250, trave
   // tipo C 750 × 1000 col filo inferiore a +7100 (filo 5200 + 1900, E 64923 f.3, ASSUNTO)
   MEC2: { found: foundation("P8D"), out: 0.25, hb: 7.1, h: 1.0, w: 0.75 },
+  // 0.25.0, MEC tipo C su (1+1) LSU24 (genera_1xLSU24.py): plinto P8M, trave alla stessa quota dei 2 × LSU22
+  MEC24: { found: foundation("P8M"), out: 0.25, hb: 7.1, h: 1.0, w: 0.75 },
 };
 /* la famiglia di un portale lungo span fra gli assi dei montanti, o null: up «MEC» o «PO» (piloni), «2xLSU22» (coppie di
    LSU22), altro (nessuna). { kind: "MEC" | "MEC2" | "TRAL" | "ORM", family, type, luce (m: quella del portale per le
    MEC, quella del tipo per le PO) } */
-export function rfiPortalOf(up, span) {
+export function rfiPortalOf(up, span, want = null) {
   if (!(span > 0)) return null;
-  if (up === "MEC" || up === "2xLSU22") {
-    const list = up === "MEC" ? REVIT.mec : REVIT.mec2, m = list.find((t) => span >= t.min - 1e-6 && span <= t.max + 1e-6);
-    return m ? { kind: up === "MEC" ? "MEC" : "MEC2", family: m.family, type: m.type, luce: span } : null;
+  if (up === "MEC" || up === "2xLSU22" || up === "LSU24") {
+    const list = up === "MEC" ? REVIT.mec : up === "LSU24" ? REVIT.mec24 : REVIT.mec2;
+    const m = (want && list.find((t) => t.type === want)) || list.find((t) => span >= t.min - 1e-6 && span <= t.max + 1e-6);
+    return m ? { kind: up === "MEC" ? "MEC" : up === "LSU24" ? "MEC24" : "MEC2", family: m.family, type: m.type, luce: span, typeFix: !!(want && m.type === want) } : null;
   }
   if (up !== "PO") return null;
+  const w = want && REVIT.po.find((t) => t.type === want);
+  if (w) return { kind: w.family === "RFI_Portale_Tralicciato" ? "TRAL" : "ORM", family: w.family, type: w.type, luce: w.L, typeFix: true };
   const p = REVIT.po.reduce((a, t) => (Math.abs(span - t.L) < Math.abs(span - a.L) ? t : a));
   if (Math.abs(span - p.L) > REVIT.spanTol + 1e-9) return null;
   return { kind: p.family === "RFI_Portale_Tralicciato" ? "TRAL" : "ORM", family: p.family, type: p.type, luce: p.L };
@@ -474,24 +526,28 @@ export function revitItem(R, F) {
   const origin = [F.origin.x, F.origin.y, F.origin.z], xAxis = F.xAxis, warn = [];
   if (R.kind === "portal") {
     const two = R.up === "LSU" && R.dbl && R.mast && R.mast.size === 22;   // 0.24.0: MEC tipo C su 2 × LSU22
-    if (R.up === "LSU" && !two) return { skip: "portalLsu" };
+    const one24 = R.up === "LSU" && !R.dbl && R.mast && R.mast.size === 24; // 0.25.0: MEC tipo C su (1+1) LSU24
+    if (R.up === "LSU" && !two && !one24) return { skip: "portalLsu" };
     const L = F.span;
     // sospensioni sotto la trave (0.23.0): le stesse del sito (R.sospRfi); con la luce fuori dai tipi il sito non ha la
     // famiglia, le posizioni si contano su quella che si piazza (origine = revitFrame)
     const susp = (kind) => {
-      const S = R.sospRfi || portalSuspSlots(kind, R.susp, R.hw, R, R.zBaseR - R.pilOut), sp = { Quota_mensola: { len: S.zm } };
+      const S = R.sospRfi || portalSuspSlots(kind, R.susp, R.hw, R, R.zBaseR - R.pilOut, R.flip), sp = { Quota_mensola: { len: S.zm } };
       S.slots.forEach((x, i) => Object.assign(sp, { ["Binario_" + (i + 1)]: { len: x.y }, ["Sospensione_" + (i + 1)]: { num: x.vis ? 1 : 0 }, ["Poligonazione_" + (i + 1)]: { len: x.pol } }));
       if (S.over) warn.push("portalSusp");
       return sp;
     };
-    if (R.up === "MEC" || two) {
+    // il tipo scelto a mano (0.25.0, sup.rvType → R.rfi.typeFix) vale anche fuori dal campo della luce, con l'avviso
+    const fixT = (list) => (R.rfi && R.rfi.typeFix ? list.find((t) => t.type === R.rfi.type) : null);
+    if (R.up === "MEC" || two || one24) {
+      const list = two ? REVIT.mec2 : one24 ? REVIT.mec24 : REVIT.mec;
       const gap = (t) => (L < t.min ? t.min - L : L > t.max ? L - t.max : 0);
-      const m = (two ? REVIT.mec2 : REVIT.mec).reduce((a, t) => (gap(t) < gap(a) ? t : a));
+      const m = fixT(list) || list.reduce((a, t) => (gap(t) < gap(a) ? t : a));
       if (gap(m) > 1e-9) warn.push("spanRange");
-      if (two && R.mast.id !== REVIT.mec2Mast) warn.push("portalMast");      // il palo del sostegno annidato è di tipo
-      return { family: m.family, types: [m.type], origin, xAxis, params: { Luce: { len: L }, ...susp(two ? "MEC2" : "MEC") }, warn };
+      if ((two && R.mast.id !== REVIT.mec2Mast) || (one24 && R.mast.id !== REVIT.mec24Mast)) warn.push("portalMast");   // il palo del sostegno annidato è di tipo
+      return { family: m.family, types: [m.type], origin, xAxis, params: { Luce: { len: L }, ...susp(two ? "MEC2" : one24 ? "MEC24" : "MEC") }, warn };
     }
-    const p = REVIT.po.reduce((a, t) => (Math.abs(L - t.L) < Math.abs(L - a.L) ? t : a));
+    const p = fixT(REVIT.po) || REVIT.po.reduce((a, t) => (Math.abs(L - t.L) < Math.abs(L - a.L) ? t : a));
     if (Math.abs(L - p.L) > REVIT.spanTol) warn.push("spanType");
     return { family: p.family, types: [p.type], origin, xAxis, params: susp(p.family === "RFI_Portale_Tralicciato" ? "TRAL" : "ORM"), warn, typeSpan: p.L };
   }
@@ -499,28 +555,46 @@ export function revitItem(R, F) {
   if (!M) return { skip: "geom" };
   if (R.eq && (R.eq.trafo || R.eq.sez)) warn.push("equip");
   const plinto = { Plinto: { type: { family: REVIT.plinto, types: [R.found.id] } } };
-  // palo doppio (0.24.0): le famiglie del catalogo sono senza mensola
+  // la famiglia: palo doppio (0.24.0 senza mensola; 0.25.0 2 × LSU22 con una mensola), palo tubolare (0.25.0: palo M
+  // Ø267 col plinto, flangiato Ø400 senza), aggrappato LSU-S (0.25.0, senza plinto), poi le varianti del gruppo LSU
+  let family, type = M.id, withPlinto = true, two = false;
   if (R.dbl) {
-    const family = REVIT.doubleFamily[M.size];
-    if (!family || R.cfg !== "SM") return { skip: "double" };
-    return { family, types: [M.id], origin, xAxis, warn, params: plinto };
+    if (R.cfg === "SM") {
+      family = REVIT.doubleFamily[M.size];
+      if (!family) return { skip: "double" };
+      return { family, types: [M.id], origin, xAxis, warn, params: plinto };
+    }
+    family = R.cfg === "" ? REVIT.double1M[M.size] : null;
+    if (!family) return { skip: "double" };
+  } else if (M.tube) {
+    family = REVIT.tubeFamily[M.id];
+    if (!family) return { skip: "mastSize" };
+    withPlinto = !M.hang;
+  } else if (R.cfg === "AGGR") {
+    family = REVIT.aggrFamily[M.size];
+    if (!family) return { skip: "mastSize" };
+    type = M.id + "-S"; withPlinto = false;
+  } else {
+    const base = REVIT.mastFamily[M.size];
+    if (!base) return { skip: "mastSize" };
+    two = R.cfg === "" && !!(R.susp && R.susp.length);       // due sospensioni in linea (0.25.0)
+    family = R.cfg === "SOLO" ? base.replace("RFI_Sostegno_", "RFI_SoloMensola_") : base + (two ? REVIT.suffix2S : REVIT.cfgSuffix[R.cfg] || "");
+    if (R.cfg === "SM") return { family, types: [M.id], origin, xAxis, warn, params: plinto };
+    withPlinto = R.cfg !== "SOLO";                          // la sola mensola (0.24.0) non ha palo né plinto
   }
-  const base = REVIT.mastFamily[M.size];
-  if (!base) return { skip: "mastSize" };
-  const family = R.cfg === "SOLO" ? base.replace("RFI_Sostegno_", "RFI_SoloMensola_") : base + (REVIT.cfgSuffix[R.cfg] || "");
-  if (R.cfg === "SM") return { family, types: [M.id], origin, xAxis, warn, params: plinto };
   const want = revitMensType(R.mens.code, R.mens.L);
   const longer = REVIT.mensole.filter((t) => t !== want && revitMensLen(t) >= R.mens.L - 1e-9).sort((a, b) => revitMensLen(a) - revitMensLen(b));
   if (!REVIT.mensole.includes(want)) warn.push("mensType");
   const sosp = revitSospTypes(R.sosp);
   if (!sosp.length) warn.push("sospType");
-  if (R.susp && R.susp.length) warn.push("susp");
-  const ties = R.ties && R.ties.length ? R.ties : [R.tir], tie = ties.reduce((a, t) => (t.xt > a.xt ? t : a));   // la famiglia ha un tirante: quello alla punta
+  if (R.susp && R.susp.length > (two ? 1 : 0)) warn.push("susp");
+  // la famiglia ha un tirante, quello alla punta; nella «_2S» il primo è quello verso il primo binario (il secondo è suo)
+  const ties = R.ties && R.ties.length ? R.ties : [R.tir], tie = two ? ties[0] : ties.reduce((a, t) => (t.xt > a.xt ? t : a));
   if (Math.abs(tie.dh - REVIT.tieDh) > 0.01) warn.push("tieHeight");
   return {
-    family, types: [M.id], origin, xAxis, warn,
+    family, types: [type], origin, xAxis, warn,
     params: {
-      ...(R.cfg === "SOLO" ? {} : plinto),             // la sola mensola (0.24.0) non ha palo né plinto
+      ...(withPlinto ? plinto : {}),
       Mensola: { type: { family: REVIT.mensola, types: [want, ...longer] } },
       Quota_mensola: { len: R.hm - R.baseDz + R.pilOut },
       Attacco_tirante: { len: tie.xt },
@@ -528,6 +602,8 @@ export function revitItem(R, F) {
       Distanza_binario: { len: R.dr + HALF_GAUGE + M.w / 2 },
       Poligonazione: { len: R.stag },
       ...(sosp.length ? { Sospensione: { type: { family: REVIT.sospensione, types: sosp } } } : {}),
+      ...(two ? { Interasse_binari: { len: R.susp[0].off }, Poligonazione_2: { len: R.susp[0].stag } } : {}),
+      ...(M.hang ? { Quota_flangia: { len: R.qFl } } : {}),
     },
   };
 }
@@ -554,9 +630,9 @@ export const PSET_FIELDS = [
    del pilastrino), zSc (del supercompattato, se c'è) } — calcolati dalla pagina.
    vol = calcestruzzo del sostegno (portale: le due fondazioni); per kind «foundation» di un portale, di una sola */
 /* il sostegno a parole: «LSU22b», «2×LSU22b» (doppio), «PO» / «MEC» (piloni) */
-export const mastLabel = (R) => (R.mast ? (R.dbl ? "2×" : "") + R.mast.id : R.pole ? R.pole.id : "PO");
+export const mastLabel = (R) => (R.mast ? (R.dbl ? "2×" : "") + R.mast.id + (R.cfg === "AGGR" ? "-S" : "") : R.pole ? R.pole.id : "PO");
 /* peso dei pali LSU del sostegno (kg, E 66013 c): uno, due se doppio; portale: i due montanti; piloni: non noto */
-export const mastKg = (R) => (R && R.mast && R.hasMast !== false ? R.mast.kg * (R.dbl ? 2 : 1) * (R.kind === "portal" ? 2 : 1) : null);
+export const mastKg = (R) => (R && R.mast && R.mast.kg && R.hasMast !== false ? R.mast.kg * (R.dbl ? 2 : 1) * (R.kind === "portal" ? 2 : 1) : null);   // tubi (0.25.0): peso non noto
 export function psetValues(s, R, ctx = {}, kind = "") {
   const portal = R && R.kind === "portal", v = {
     num: s.num, track: ctx.track, sta: (ctx.s0 || 0) + s.u, found: R.found.id, c1: R.c1, vol: portal && kind === "foundation" ? R.vol / 2 : R.vol,

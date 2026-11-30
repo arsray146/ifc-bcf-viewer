@@ -39,7 +39,7 @@
    ognuno con sub (sottocategoria della famiglia) e l = [da, a] livelli (0 box, 1 upn,
    2 lattice) in cui c'è.
    ========================================================================= */
-import * as C from "./ocs-core.js?v=0.24.0";
+import * as C from "./ocs-core.js?v=0.25.0";
 
 export const LOD_INDEX = { box: 0, upn: 1, lattice: 2 };
 const ALL = [0, 2], BOX = [0, 0], DET = [1, 2], LAT = [2, 2];
@@ -711,8 +711,8 @@ const PI = Math.PI;
 const SE_OF = (M) => "LSU" + M.size;
 export function rfiPieces(R) {
   if (!R || !R.rfi) return null;
-  if (R.kind === "portal") return [...portalPieces(R), ...portalSospPieces(R)];
-  const M = R.mast, se = SE_OF(M);
+  if (R.kind === "portal") return R.rfi.kind === "MEC24" ? null : [...portalPieces(R), ...portalSospPieces(R)];   // 0.25.0: MEC su LSU24 semplificato
+  const M = R.mast, se = M && M.size ? SE_OF(M) : "";
   if (!SERIE[se]) return null;
   const w2 = SERIE[se].w2, zm = R.hm - R.baseDz, mens = R.mens.L, cfg = R.rfi.cfg || "";
   const ties = R.ties && R.ties.length ? R.ties : [R.tir];
@@ -829,16 +829,18 @@ export function replaces(k, R) {
    supercompattato (= revitFrame), X = tangente della trave, Y verso il pilone 2 */
 export function rfiFrame(T, s, R) {
   if (!R || !R.rfi) return null;
+  // rotazione in più del sostegno (0.25.0, R.rot gradi come in Revit) attorno all'origine della famiglia
+  const turn = (X) => { const a = ((R.rot || 0) * PI) / 180, c = Math.cos(a), n = Math.sin(a); return [X[0] * c - X[1] * n, X[0] * n + X[1] * c]; };
   if (R.kind === "portal") {
     const W = C.portalFrame(T, s, R);
     if (!W) return null;
-    const o = W.at(0, -W.half, W.f.z + R.zBaseR - R.pilOut), X0 = [W.tx, W.ty];
+    const fl = R.flip ? -1 : 1, o = W.at(0, -fl * W.half, W.f.z + R.zBaseR - R.pilOut), X0 = turn([fl * W.tx, fl * W.ty]);   // 0.25.0: pilone 1 a sinistra
     return { o, X: X0, Y: [-X0[1], X0[0]], th: Math.atan2(X0[1], X0[0]) };
   }
   const F = C.supportFrame(T, s.u, s.side);
   if (!F) return null;
   const { f, s: sg, at } = F, qc = sg * (R.dr + C.GAUGE_HALF + R.mast.w / 2);
-  const X0 = [sg * f.tx, sg * f.ty];
+  const X0 = turn([sg * f.tx, sg * f.ty]);
   return { o: at(0, qc, f.z + R.baseDz), X: X0, Y: [-X0[1], X0[0]], th: Math.atan2(X0[1], X0[0]) };
 }
 /* i pezzi della famiglia nel mondo: { frame, pieces: [{ …pezzo, w: {x, y, z} origine nel mondo, th: angolo della sua X }] }

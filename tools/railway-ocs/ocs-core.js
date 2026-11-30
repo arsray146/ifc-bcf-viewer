@@ -311,11 +311,22 @@ export function supportParts(T, sup, R) {
   // Configurazione (0.24.0, ocs-catalog SUPPORT_CFGS): «SOLO» = la sola mensola su un sostegno esistente (niente palo né
   // fondazione), «SM» = senza mensola, «2M» = due mensole uguali affiancate lungo il binario a INTERASSE_2M
   const Fd = R.found, zPil = zHead - R.c1, zBlk = zPil - Fd.C, gap = R.gap || DOUBLE_GAP_CORE;
-  if (R.hasMast !== false) {
-    for (const x of Fd.I ? [-Fd.I / 2, Fd.I / 2] : [0]) box("pil", x, qc, (zHead + zPil) / 2, Fd.B1, Fd.A1, R.c1);   // P8D: due pilastrini
+  // palo doppio con la mensola (0.25.0, RFI_PaloDoppio_2xLSU22_1M): la mensola sul primo palo (il sostegno sta lì), il
+  // secondo a gap lungo la X della famiglia (= s·tangente), la fondazione in mezzo; senza mensola centrati come prima
+  const nM0 = R.nMens != null ? R.nMens : 1, xs = R.dbl ? (nM0 ? [0, s * gap] : [-gap / 2, gap / 2]) : [0], xf = R.dbl && nM0 ? s * gap / 2 : 0;
+  const zSc = zHead - R.pilOut;                              // supercompattato (origine della famiglia)
+  if (R.hasMast !== false && M.hang) {                       // flangiato D400 (0.25.0): flangia sotto la pensilina, tubo appeso
+    const zFl = zSc + R.qFl;
+    box("plate", 0, qc, zFl - Pl.t / 2, Pl.b, Pl.a, Pl.t);
+    box("mast", 0, qc, zFl - Pl.t - M.H / 2, M.d, M.w, M.H);
+  } else if (R.hasMast !== false && R.cfg === "AGGR") {     // aggrappato (0.25.0): palo LSU-S senza piastra né fondazione
+    const zb = zSc - AGGR_BASE_CORE;
+    box("mast", 0, qc, zb + M.H / 2, M.d, M.w, M.H);
+  } else if (R.hasMast !== false) {
+    for (const x of Fd.I ? [-Fd.I / 2, Fd.I / 2] : [0]) box("pil", xf + x, qc, (zHead + zPil) / 2, Fd.B1, Fd.A1, R.c1);   // P8D: due pilastrini
     const qb = Fd.A2 != null ? qc + s * (Fd.A / 2 - Fd.A2) : qc;
-    box("block", 0, qb, (zPil + zBlk) / 2, Fd.B, Fd.A, Fd.C);
-    for (const x of R.dbl ? [-gap / 2, gap / 2] : [0]) {   // palo doppio (0.11.0): due fusti lungo il binario
+    box("block", xf, qb, (zPil + zBlk) / 2, Fd.B, Fd.A, Fd.C);
+    for (const x of xs) {                                    // palo doppio (0.11.0): due fusti lungo il binario
       box("plate", x, qc, zPlate + Pl.t / 2, Pl.b, Pl.a, Pl.t);
       box("mast", x, qc, (zBase + zTop) / 2, M.d, M.w, M.H);
     }
@@ -350,7 +361,15 @@ export function supportParts(T, sup, R) {
     box("sez", both ? 0.4 : 0, back + s * e.d / 2, z0 + e.z + e.h / 2, e.w, e.d, e.h);
     out.push({ k: "rod", a: at(both ? 0.4 : 0, back + s * 0.03, z0 + e.z), b: at(both ? 0.4 : 0, back + s * 0.03, z0 + e.rod) });
   }
-  return out;
+  return spinParts(out, at(0, qc, 0), R.rot);
+}
+/* rotazione in più del sostegno (0.25.0, gradi in pianta, + antiorario come in Revit) attorno al punto p: centri,
+   estremi delle aste e angolo th delle scatole. Senza rotazione le parti restano quelle */
+export function spinParts(out, p, rotDeg) {
+  if (!rotDeg) return out;
+  const a = (rotDeg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a);
+  const R = (v) => (v ? { ...v, x: p.x + (v.x - p.x) * c - (v.y - p.y) * n, y: p.y + (v.x - p.x) * n + (v.y - p.y) * c } : v);
+  return out.map((o) => ({ ...o, ...(o.c ? { c: R(o.c) } : {}), ...(o.a ? { a: R(o.a) } : {}), ...(o.b ? { b: R(o.b) } : {}), ...(o.th != null ? { th: o.th + a } : {}) }));
 }
 /* un altro binario T2 servito dalla mensola del palo (T, u, side): dove la normale al binario del palo nel punto
    del palo taglia T2. off = interasse verso la punta della mensola (+ = oltre il binario del palo, lontano dal
@@ -467,12 +486,15 @@ export function portalParts(T, P, R) {
     out.push({ k: "wire" + sfx, c: at(0, yw, zw) });
     out.push({ k: "trk" + sfx, c: at(0, W.yOfQ(x.q), z0 + x.dz) });
   });
-  return out;
+  return spinParts(out, at(0, R.flip ? half : -half, 0), R.rot);   // 0.25.0: rotazione in più attorno al pilone 1 (origine della famiglia)
 }
 const BEAM_WIDTH_CORE = 0.6, BEAM_TOP_GAP_CORE = 0.1;    // = ocs-catalog BEAM_WIDTH, BEAM_TOP_GAP (il motore non importa il catalogo)
 const ATT = { w: 0.255, h: 0.175, t: 0.02 };              // piastra a X dell'attacco della mensola (E 73013)
 const DOUBLE_GAP_CORE = 1.1;                             // = ocs-catalog DOUBLE_GAP (E 64906 c, 0.12.0); per taglia: R.gap (0.24.0)
 const INTERASSE_2M_CORE = 0.28;                          // = ocs-catalog INTERASSE_2M (due mensole, 0.24.0)
+const AGGR_BASE_CORE = 1.64;                             // = ocs-catalog AGGR_BASE (aggrappati, 0.25.0)
+/* l'asse X della famiglia girato della rotazione in più del sostegno (0.25.0, gradi) */
+const turnX = (X, rotDeg) => { if (!rotDeg) return X; const a = (rotDeg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); return [X[0] * c - X[1] * n, X[0] * n + X[1] * c]; };
 /* la piastra del palo LSU sta 90 mm sopra la testa del pilastrino (E 66013 c; 0.17.0, come le famiglie RFI della
    sessione 18): la quota del tool (baseDz, pilOut) resta quella della testa del pilastrino. = ocs-catalog PLATE_GROUT */
 export const GROUT = 0.09;
@@ -532,12 +554,14 @@ export function revitFrame(T, s, R) {
   if (R && R.kind === "portal") {
     const W = portalFrame(T, s, R);
     if (!W) return null;
-    return { origin: W.at(0, -W.half, W.f.z + R.zBaseR - R.pilOut), xAxis: [W.tx, W.ty], span: 2 * W.half };
+    // 0.25.0, R.flip: pilone 1 sul montante sinistro (X girata di 180°: la Y va sempre dal pilone 1 al pilone 2)
+    const fl = R.flip ? -1 : 1;
+    return { origin: W.at(0, -fl * W.half, W.f.z + R.zBaseR - R.pilOut), xAxis: turnX([fl * W.tx, fl * W.ty], R.rot), span: 2 * W.half };
   }
   const F = supportFrame(T, s.u, s.side);
   if (!F || !R || !R.mast) return null;
   const { f, s: sg, at } = F, qc = sg * (R.dr + GAUGE_HALF) + sg * R.mast.w / 2;
-  return { origin: at(0, qc, f.z + R.baseDz - R.pilOut), xAxis: [sg * f.tx, sg * f.ty] };
+  return { origin: at(0, qc, f.z + R.baseDz - R.pilOut), xAxis: turnX([sg * f.tx, sg * f.ty], R.rot) };
 }
 /* quote notevoli del sostegno, per la tabella e la sezione */
 export function supportLevels(T, sup, R) {
@@ -545,8 +569,10 @@ export function supportLevels(T, sup, R) {
   if (!F) return null;
   const z0 = F.f.z, zHead = z0 + R.baseDz, zPlate = zHead + GROUT;
   const tie = Math.max(0, ...(R.ties || [R.tir]).map((t) => (t && Number.isFinite(t.dh) ? t.dh : 0)));
-  // head = testa del pilastrino, plate = fondo della piastra (GROUT più su, 0.17.0), pil = fondo del pilastrino
-  return { pf: z0, head: zHead, plate: zPlate, top: zPlate + plateOf(R.mast).t + R.mast.H, mens: z0 + R.hm, tie: z0 + R.hm + tie, wire: z0 + R.hw, pil: zHead - R.c1, bottom: zHead - R.c1 - R.found.C, E: F.f.x + F.s * (R.dr + GAUGE_HALF + R.mast.w / 2) * F.f.nx, N: F.f.y + F.s * (R.dr + GAUGE_HALF + R.mast.w / 2) * F.f.ny };
+  // head = testa del pilastrino, plate = fondo della piastra (GROUT più su, 0.17.0), pil = fondo del pilastrino;
+  // 0.25.0: testa del flangiato = filo della flangia, dell'aggrappato = base (sotto il collare superiore) + fusto
+  const zSc = zHead - R.pilOut, top = R.mast.hang ? zSc + R.qFl : R.cfg === "AGGR" ? zSc - AGGR_BASE_CORE + R.mast.H : zPlate + plateOf(R.mast).t + R.mast.H;
+  return { pf: z0, head: zHead, plate: zPlate, top, mens: z0 + R.hm, tie: z0 + R.hm + tie, wire: z0 + R.hw, pil: zHead - R.c1, bottom: zHead - R.c1 - R.found.C, E: F.f.x + F.s * (R.dr + GAUGE_HALF + R.mast.w / 2) * F.f.nx, N: F.f.y + F.s * (R.dr + GAUGE_HALF + R.mast.w / 2) * F.f.ny };
 }
 /* i piedi del sostegno (asse del palo o dei due montanti del portale) in pianta, e il piano del ferro dell'asse
    del binario lì (z0, riferimento delle quote del catalogo): [{ x, y }] — un piede per il palo, due (sinistro,
