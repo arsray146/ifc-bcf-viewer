@@ -52,7 +52,7 @@
    sovrappongono e il volume del ballast è quello vero.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.7";
+import * as K from "./track-catalog.js?v=0.6.8";
 
 export const GAUGE_HALF = C.GAUGE_HALF;                 // 0,7175
 export const GAUGE_DEPTH = 0.014;                        // lo scartamento si misura 14 mm sotto il piano di rotolamento
@@ -779,7 +779,9 @@ export function sleeperQty(type) {
    «rail» (x = rotaia del tratto), «sleeper» (x = traversa), «ballast» (x = tratto). ctx = { name (binario), s0
    (progressiva iniziale del file), L (lunghezza), part (il tratto, per rail / sleeper), lb: { left, right, bSec, bSc,
    steel, concrete, stone } }. 0.6.7: «prog» = la progressiva scritta come nelle tavole («20+871.420», di un tratto
-   «20+871.420 – 21+072.541»), «mat» = il materiale del pezzo (lb.steel, lb.concrete, lb.stone: i nomi degli IfcMaterial) */
+   «20+871.420 – 21+072.541»), «mat» = il materiale del pezzo (lb.steel, lb.concrete, lb.stone: i nomi degli IfcMaterial).
+   0.6.8: «ballast» con ctx.crib = un intaso (x = { k, u, G, type } di cribStations, ctx.part = il suo tratto): i valori
+   del ballast del tratto, ma progressiva (sua, come le traverse), volume (il suo), traversa e passo (G) dell'intaso */
 export const kmLabel = (v) => { const r = Math.round(v * 1000) / 1000, k = Math.floor(r / 1000 + 1e-9); return k + "+" + (r - 1000 * k).toFixed(3).padStart(7, "0"); };
 const kmRange = (a, b) => kmLabel(Math.min(a, b)) + " – " + kmLabel(Math.max(a, b));
 export function psetValues(kind, x, ctx = {}) {
@@ -817,6 +819,10 @@ export function psetValues(kind, x, ctx = {}) {
     if (ctx.turnout != null) {
       const none = { part: null, nSl: null, volBed: null, volCrib: null, bottom: null, fall: null, crest: null, crestH: null, slope: null, depth: null, form: null, sub: null, sleeper: null, pitch: null, between: null, cutL: null, cutR: null };
       return { ...none, track: ctx.name, turnout: ctx.turnout, from: ctx.from, to: ctx.to, length: ctx.to - ctx.from, prog: kmRange(ctx.from, ctx.to), vol: x.vol, mat: lb.stone ?? null };
+    }
+    if (ctx.crib) {
+      const v = cribMesh(x.type, x.G).vol, sta = s0 + x.u;
+      return { ...psetValues("ballast", p, { ...ctx, crib: false }), from: sta, to: sta, length: null, prog: kmLabel(sta), nSl: null, vol: v, volBed: null, volCrib: v, sleeper: K.SLEEPERS[x.type].label, pitch: x.G };
     }
     const c = x.cfg;
     return {

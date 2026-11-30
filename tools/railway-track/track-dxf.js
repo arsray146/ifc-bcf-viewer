@@ -36,8 +36,8 @@
      passo per Civil 3D li farà diventare property set.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.7";
-import * as TC from "./track-core.js?v=0.6.7";
+import * as K from "./track-catalog.js?v=0.6.8";
+import * as TC from "./track-core.js?v=0.6.8";
 import { TYPES } from "../common/pset-core.js?v=1.1.0";
 import { solidSAT, dxfSolids } from "../common/dxf-solids.js?v=1.1.0";
 
@@ -152,7 +152,8 @@ export function trackDxf(job) {
       }
       for (const c of p.cribs) {
         const q = c.pose;
-        w.model.push({ t: "insert", block: cribBlock(c.type, c.G), o: q.o, x: q.x, z: q.z, layer: L.cribs, xdata: xd(lb.crib + " " + c.k, "IfcCourse.BALLASTBED", null) });
+        // 0.6.8: coi Pset del ballast (progressiva, volume e passo dell'intaso), come nell'IFC; prima senza
+        w.model.push({ t: "insert", block: cribBlock(c.type, c.G), o: q.o, x: q.x, z: q.z, layer: L.cribs, xdata: xd(lb.crib + " " + c.k, "IfcCourse.BALLASTBED", "ballast", TC.psetValues("ballast", c, { ...ctxP, crib: true })) });
         n.cribs++;
       }
       for (const s of p.sleepers) {

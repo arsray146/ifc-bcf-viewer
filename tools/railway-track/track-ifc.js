@@ -49,11 +49,30 @@
      I valori uguali si scrivono una volta (IfcPropertySingleValue e
      IfcPropertySet condivisi): con 16 000 traverse il file non raddoppia.
      Dalla 0.4.1 anche IfcProject (somme dei binari esportati) e IfcSite
-     (origine E, N).
+     (origine E, N). 0.6.8: anche gli intasi, coi Pset «ballast» (progressiva,
+     volume e passo loro: psetValues ctx.crib); prima ne erano senza, e i
+     controlli IDS (A1 Codice e Disciplina su ogni elemento) li davano mancanti.
+   - Schema (0.6.8, job.schema): IFC4X3_ADD2 (di partenza) come sopra; IFC4 e
+     IFC2X3 scritti qui, non convertiti, con le classi che hanno:
+     - IfcRail, IfcTrackElement, IfcCourse → IfcBuildingElementProxy senza
+       PredefinedType (in IFC4 è facoltativo; in IFC2X3 c'è solo la
+       CompositionType, vuota) e senza tipi: IfcBuildingElementProxyType ha un
+       PredefinedType obbligatorio, che le occorrenze ereditano, e gli IDS di
+       commessa («elementi senza attributo PredefinedType») lo vietano. Nome,
+       descrizione (progressive), ObjectType (rotaia, traversa, «Pietrisco»),
+       Tag, Pset, Qto, materiali e aggregazione degli intasi restano;
+     - IfcRailway → IfcBuilding, IfcRailwayPart .TRACK. → IfcBuildingStorey
+       (uno per binario, ObjectType «Binario»), .TURNOUTTRACK. →
+       IfcBuildingStorey .PARTIAL. aggregato in quello del corretto;
+     - niente assi (IfcAlignment è dell'IFC 4x3);
+     - IFC4: le forme come in 4x3 (IfcTriangulatedFaceSet, IfcIndexedPolyCurve;
+       le liste di punti senza TagList); IFC2X3: IfcFacetedBrep a triangoli,
+       profilo delle rotaie IfcPolyline, stili in IfcPresentationStyleAssignment,
+       IfcMaterial solo col nome, quantità senza Formula.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.7";
-import * as TC from "./track-core.js?v=0.6.7";
+import * as K from "./track-catalog.js?v=0.6.8";
+import * as TC from "./track-core.js?v=0.6.8";
 import { stepValue } from "../common/pset-core.js?v=1.1.0";
 import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.23.2";
 
@@ -72,6 +91,7 @@ const RGB = { rail: [0.706, 0.729, 0.753], sleeper: [0.933, 0.918, 0.878], balla
 /**
  * job = {
  *   name (progetto), fileName?, app: { name, version }, date?, guid?: () → GlobalId (test),
+ *   schema?: "IFC4X3_ADD2" (di partenza) | "IFC4" | "IFC2X3" (0.6.8),
  *   origin: { x, y } (E, N dell'IfcSite: l'origine della scena), labels?: { …IFC_LABELS nella lingua della pagina },
  *   resolve?: (kind, valori) → [{ name, props: [{ name, type, value }] }]  (senza: niente Pset propri),
  *   tracks: [{ name, T (binario del motore), gauge, align (scrivere l'IfcAlignment), parts (track-core trackPieces) }],
@@ -88,6 +108,12 @@ export function trackIfc(job) {
   const O = job.origin || { x: 0, y: 0 };
   const date = job.date || new Date();
   const n = { tracks: 0, rails: 0, sleepers: 0, ballast: 0, cribs: 0, aligns: 0, segs: 0, psets: 0, turnouts: 0, bearers: 0, blades: 0, checks: 0, frogs: 0 };
+  // schema (0.6.8): X4 = IFC4X3_ADD2 (classi ferroviarie, assi); V2 = IFC2X3 (forme a facce, stili e quantità del 2x3)
+  const SCH = job.schema === "IFC4" || job.schema === "IFC2X3" ? job.schema : "IFC4X3_ADD2", X4 = SCH === "IFC4X3_ADD2", V2 = SCH === "IFC2X3";
+  const TESS = V2 ? "Brep" : "Tessellation", TAGS = X4 ? ",$" : "";   // tipo della rappresentazione a facce; TagList delle liste di punti (4x3)
+  // elemento: la classe ferroviaria col suo PredefinedType in 4x3; altrimenti IfcBuildingElementProxy senza PredefinedType
+  // (IFC4) o CompositionType (IFC2X3). a = GlobalId, OwnerHistory, Name, Description, ObjectType, placement, forma, Tag
+  const elem = (cls, pd, a) => e(X4 ? `${cls}(${a},.${pd}.)` : `IFCBUILDINGELEMENTPROXY(${a},$)`);
 
   // --- progetto (come la Trazione elettrica)
   const org = e(`IFCORGANIZATION($,'viewifc.com',$,$,$)`);
@@ -113,14 +139,17 @@ export function trackIfc(job) {
   const site = e(`IFCSITE(${G()},${oh},${S(lb.site)},$,$,${sitePl},$,$,.ELEMENT.,$,$,0.,$,$)`);
   e(`IFCRELAGGREGATES(${G()},${oh},$,$,${proj},(${site}))`);
   const railPl = LP(sitePl, a0);
-  const railway = e(`IFCRAILWAY(${G()},${oh},${S(job.name || lb.railway)},${S(lb.railway)},$,${railPl},$,$,.ELEMENT.,$)`);
+  const railway = X4 ? e(`IFCRAILWAY(${G()},${oh},${S(job.name || lb.railway)},${S(lb.railway)},$,${railPl},$,$,.ELEMENT.,$)`)
+    : e(`IFCBUILDING(${G()},${oh},${S(job.name || lb.railway)},${S(lb.railway)},$,${railPl},$,$,.ELEMENT.,$,$,$)`);
   e(`IFCRELAGGREGATES(${G()},${oh},$,$,${site},(${railway}))`);
   const inSite = [], partsOut = [], mats = { steel: [], concrete: [], stone: [] };
 
   // --- stili
   const ST = {};
-  const st = (k) => ST[k] || (ST[k] = e(`IFCSURFACESTYLE(${S(k)},.BOTH.,(${e(`IFCSURFACESTYLESHADING(${e(`IFCCOLOURRGB($,${RGB[k].map((v) => R(v, 3)).join(",")})`)},0.)`)}))`));
-  const styled = (item, k) => { e(`IFCSTYLEDITEM(${item},(${st(k)}),$)`); return item; };
+  const st = (k) => ST[k] || (ST[k] = e(`IFCSURFACESTYLE(${S(k)},.BOTH.,(${e(`IFCSURFACESTYLESHADING(${e(`IFCCOLOURRGB($,${RGB[k].map((v) => R(v, 3)).join(",")})`)}${V2 ? "" : ",0."})`)}))`));
+  const STA = {};   // IFC2X3: lo stile passa da un IfcPresentationStyleAssignment
+  const sty = (k) => (V2 ? STA[k] || (STA[k] = e(`IFCPRESENTATIONSTYLEASSIGNMENT((${st(k)}))`)) : st(k));
+  const styled = (item, k) => { e(`IFCSTYLEDITEM(${item},(${sty(k)}),$)`); return item; };
 
   // --- Pset: valori uguali scritti una volta (IfcPropertySingleValue e IfcPropertySet condivisi), un rel per set
   const PV = new Map(), PSETS = new Map();
@@ -141,44 +170,60 @@ export function trackIfc(job) {
 
   // --- tipi
   const RAILTYPES = new Map(), SLTYPES = new Map(), PROFILES = new Map(), CRIBMAPS = new Map();
-  const railType = (rail) => RAILTYPES.get(rail) || (RAILTYPES.set(rail, { ty: e(`IFCRAILTYPE(${G()},${oh},${S(rail)},${S(K.RAILS[rail].label + " · " + K.RAILS[rail].std)},$,$,$,$,$,.RAIL.)`), occ: [] }), RAILTYPES.get(rail));
+  // tipi solo in 4x3 (0.6.8: in IFC4 e 2X3 niente IfcBuildingElementProxyType, il cui PredefinedType passerebbe alle occorrenze)
+  const railType = (rail) => RAILTYPES.get(rail) || (RAILTYPES.set(rail, { ty: X4 ? e(`IFCRAILTYPE(${G()},${oh},${S(rail)},${S(K.RAILS[rail].label + " · " + K.RAILS[rail].std)},$,$,$,$,$,.RAIL.)`) : null, occ: [] }), RAILTYPES.get(rail));
   const P2 = (u, v) => `(${R(u, 6)},${R(v, 6)})`;
   const profileOf = (rail, side, pr) => {
     const k = rail + "|" + side;
     if (!PROFILES.has(k)) {
-      // poligono chiuso dagli indici (1 … n, 1): il contorno del catalogo non ripete il primo punto
-      const pts = e(`IFCCARTESIANPOINTLIST2D((${pr.pts.map(([u, v]) => P2(u, v)).join(",")}),$)`);
-      const curve = e(`IFCINDEXEDPOLYCURVE(${pts},(IFCLINEINDEX((${[...pr.pts.keys()].map((i) => i + 1).join(",")},1))),.F.)`);
+      let curve;
+      // IFC2X3: spezzata chiusa ripetendo il primo punto
+      if (V2) curve = e(`IFCPOLYLINE((${[...pr.pts, pr.pts[0]].map(([u, v]) => e(`IFCCARTESIANPOINT(${P2(u, v)})`)).join(",")}))`);
+      else {
+        // poligono chiuso dagli indici (1 … n, 1): il contorno del catalogo non ripete il primo punto
+        const pts = e(`IFCCARTESIANPOINTLIST2D((${pr.pts.map(([u, v]) => P2(u, v)).join(",")})${TAGS})`);
+        curve = e(`IFCINDEXEDPOLYCURVE(${pts},(IFCLINEINDEX((${[...pr.pts.keys()].map((i) => i + 1).join(",")},1))),.F.)`);
+      }
       PROFILES.set(k, e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,${S(rail + " " + (side === "left" ? lb.left : lb.right))},${curve})`));
     }
     return PROFILES.get(k);
   };
   const faceSet = (pos, idx, dx = 0, dy = 0, d = 4) => {
+    if (V2) {
+      // IFC2X3: IfcFacetedBrep, un IfcFace per triangolo sui punti condivisi
+      const P = [];
+      for (let i = 0; i < pos.length; i += 3) P.push(e(`IFCCARTESIANPOINT((${R(pos[i] - dx, d)},${R(pos[i + 1] - dy, d)},${R(pos[i + 2], d)}))`));
+      const F = [];
+      for (let i = 0; i < idx.length; i += 3) F.push(e(`IFCFACE((${e(`IFCFACEOUTERBOUND(${e(`IFCPOLYLOOP((${P[idx[i]]},${P[idx[i + 1]]},${P[idx[i + 2]]}))`)},.T.)`)}))`));
+      return e(`IFCFACETEDBREP(${e(`IFCCLOSEDSHELL((${F.join(",")}))`)})`);
+    }
     const pts = [];
     for (let i = 0; i < pos.length; i += 3) pts.push(`(${R(pos[i] - dx, d)},${R(pos[i + 1] - dy, d)},${R(pos[i + 2], d)})`);
     const tri = [];
     for (let i = 0; i < idx.length; i += 3) tri.push(`(${idx[i] + 1},${idx[i + 1] + 1},${idx[i + 2] + 1})`);
-    return e(`IFCTRIANGULATEDFACESET(${e(`IFCCARTESIANPOINTLIST3D((${pts.join(",")}),$)`)},$,.T.,(${tri.join(",")}),$)`);
+    return e(`IFCTRIANGULATEDFACESET(${e(`IFCCARTESIANPOINTLIST3D((${pts.join(",")})${TAGS})`)},$,.T.,(${tri.join(",")}),$)`);
   };
   const shapeRep = (items, kind) => e(`IFCSHAPEREPRESENTATION(${body},'Body','${kind}',(${items.join(",")}))`);
   const CTO0 = e(`IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,${o3},1.,$)`);
+  // forma condivisa: un IfcMappedItem per tipo; in 4x3 e IFC4 anche un IfcProductDefinitionShape solo per tutte le
+  // occorrenze, in IFC2X3 no (ShapeOfProduct SET [1:1]: ogni occorrenza il suo, sullo stesso IfcMappedItem)
+  const mapped = (mi) => { const mk = () => e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([mi], "MappedRepresentation")}))`), one = V2 ? null : mk(); return () => one || mk(); };
   const sleeperType = (type) => {
     if (SLTYPES.has(type)) return SLTYPES.get(type);
     const m = K.sleeperMesh(type), item = styled(faceSet(m.pos, m.idx), "sleeper");
-    const map = e(`IFCREPRESENTATIONMAP(${a0},${shapeRep([item], "Tessellation")})`);
-    const ty = e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(K.SLEEPERS[type].label)},${S(K.SLEEPERS[type].std)},$,$,(${map}),$,$,.SLEEPER.)`);
-    const pds = e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([e(`IFCMAPPEDITEM(${map},${CTO0})`)], "MappedRepresentation")}))`);
-    const T = { ty, map, pds, occ: [] };
+    const map = e(`IFCREPRESENTATIONMAP(${a0},${shapeRep([item], TESS)})`);
+    const ty = X4 ? e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(K.SLEEPERS[type].label)},${S(K.SLEEPERS[type].std)},$,$,(${map}),$,$,.SLEEPER.)`) : null;
+    const T = { ty, map, pds: mapped(e(`IFCMAPPEDITEM(${map},${CTO0})`)), occ: [] };
     SLTYPES.set(type, T);
     return T;
   };
   const cribPds = (type, Gp) => {
     const k = type + "|" + Gp;
     if (!CRIBMAPS.has(k)) {
-      const m = TC.cribMesh(type, Gp), map = e(`IFCREPRESENTATIONMAP(${a0},${shapeRep([styled(faceSet(m.pos, m.idx, 0, 0, 5), "ballast")], "Tessellation")})`);
-      CRIBMAPS.set(k, e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([e(`IFCMAPPEDITEM(${map},${CTO0})`)], "MappedRepresentation")}))`));
+      const m = TC.cribMesh(type, Gp), map = e(`IFCREPRESENTATIONMAP(${a0},${shapeRep([styled(faceSet(m.pos, m.idx, 0, 0, 5), "ballast")], TESS)})`);
+      CRIBMAPS.set(k, mapped(e(`IFCMAPPEDITEM(${map},${CTO0})`)));
     }
-    return CRIBMAPS.get(k);
+    return CRIBMAPS.get(k)();
   };
 
   // --- assi (stessa scrittura di ocs-ifc.js 0.24.0 writeAlign: pianta, profilo, sopraelevazione, progressiva)
@@ -274,12 +319,13 @@ export function trackIfc(job) {
 
   // --- binari
   const TRK = [];
-  const qto = (el, name, list) => e(`IFCRELDEFINESBYPROPERTIES(${G()},${oh},$,$,(${el}),${e(`IFCELEMENTQUANTITY(${G()},${oh},${S(name)},$,$,(${list.map(([t, nm, v]) => e(`${t}(${S(nm)},$,$,${R(v, 4)},$)`)).join(",")}))`)})`);
+  const qto = (el, name, list) => e(`IFCRELDEFINESBYPROPERTIES(${G()},${oh},$,$,(${el}),${e(`IFCELEMENTQUANTITY(${G()},${oh},${S(name)},$,$,(${list.map(([t, nm, v]) => e(`${t}(${S(nm)},$,$,${R(v, 4)}${V2 ? "" : ",$"})`)).join(",")}))`)})`);
   for (const t of job.tracks || []) {
     const T = t.T, s0 = T.s0 || 0, Ltr = T.H.length, parts = t.parts || [], multi = parts.length > 1;
-    if (t.align !== false) writeAlign(t);
+    if (t.align !== false && X4) writeAlign(t);   // assi solo in 4x3
     const pl = LP(railPl, a0);
-    const rp = e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(chainage(s0) + " – " + chainage(s0 + Ltr))},${S(lb.track)},${pl},$,$,.ELEMENT.,.LONGITUDINAL.,.TRACK.)`);
+    const rp = X4 ? e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(chainage(s0) + " – " + chainage(s0 + Ltr))},${S(lb.track)},${pl},$,$,.ELEMENT.,.LONGITUDINAL.,.TRACK.)`)
+      : e(`IFCBUILDINGSTOREY(${G()},${oh},${S(t.name)},${S(chainage(s0) + " – " + chainage(s0 + Ltr))},${S(lb.track)},${pl},$,$,.ELEMENT.,$)`);
     partsOut.push(rp); n.tracks++; TRK.push({ rp, pl, kids: [] });
     psetsOf("track", TC.psetValues("track", parts, { name: t.name, s0, L: Ltr, lb }), rp);
     const inPart = [];
@@ -289,7 +335,7 @@ export function trackIfc(job) {
       // rotaie: estrusi del profilo lungo la spezzata
       for (const r of p.rails) {
         if (!r.segs.length) continue;
-        const el = e(`IFCRAIL(${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + tag)},${S(range(p))},${S(K.RAILS[r.rail].label)},${LP(pl, a0)},${railShape(r, "rail")},$,.RAIL.)`);
+        const el = elem("IFCRAIL", "RAIL", `${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + tag)},${S(range(p))},${S(K.RAILS[r.rail].label)},${LP(pl, a0)},${railShape(r, "rail")},$`);
         railType(r.rail).occ.push(el); mats.steel.push(el); inPart.push(el); n.rails++;
         psetsOf("rail", TC.psetValues("rail", r, ctxP), el);
       }
@@ -299,15 +345,16 @@ export function trackIfc(job) {
       if (p.beds.length || p.cribs.length) {
         const items = p.beds.map((b) => styled(faceSet(b.pos, b.idx, O.x, O.y, 3), "ballast"));
         const bpl = LP(pl, a0);
-        const el = e(`IFCCOURSE(${G()},${oh},${S(lb.ballast + tag)},${S(range(p))},${S(lb.stone)},${bpl},${items.length ? e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "Tessellation")}))`) : "$"},$,.BALLASTBED.)`);
+        const el = elem("IFCCOURSE", "BALLASTBED", `${G()},${oh},${S(lb.ballast + tag)},${S(range(p))},${S(lb.stone)},${bpl},${items.length ? e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, TESS)}))`) : "$"},$`);
         mats.stone.push(el); inPart.push(el); n.ballast++;
         qto(el, "Qto_CourseBaseQuantities", [["IFCQUANTITYLENGTH", "Length", p.u1 - p.u0], ["IFCQUANTITYVOLUME", "Volume", p.vol]]);
         psetsOf("ballast", TC.psetValues("ballast", p, ctxP), el);
         const kids = [];
         for (const c of p.cribs) {
           const q = c.pose, cpl = LP(bpl, A3(P3(q.o[0] - O.x, q.o[1] - O.y, q.o[2]), D3(...q.z), D3(...q.x)));
-          const ce = e(`IFCCOURSE(${G()},${oh},${S(lb.crib + " " + c.k)},${S(chainage(s0 + c.u))},${S(lb.crib)},${cpl},${cribPds(c.type, c.G)},${S(String(c.k))},.BALLASTBED.)`);
+          const ce = elem("IFCCOURSE", "BALLASTBED", `${G()},${oh},${S(lb.crib + " " + c.k)},${S(chainage(s0 + c.u))},${S(lb.crib)},${cpl},${cribPds(c.type, c.G)},${S(String(c.k))}`);
           kids.push(ce); mats.stone.push(ce); n.cribs++;
+          psetsOf("ballast", TC.psetValues("ballast", c, { ...ctxP, crib: true }), ce);   // 0.6.8: prima senza Pset
         }
         if (kids.length) e(`IFCRELAGGREGATES(${G()},${oh},$,$,${el},(${kids.join(",")}))`);
       }
@@ -315,7 +362,7 @@ export function trackIfc(job) {
       for (const s of p.sleepers) {
         const Ty = sleeperType(s.type), q = s.pose;
         const spl = LP(pl, A3(P3(q.o[0] - O.x, q.o[1] - O.y, q.o[2]), D3(...q.z), D3(...q.x)));
-        const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.sleeper + " " + s.k)},${S(chainage(s0 + s.u))},${S(K.SLEEPERS[s.type].label)},${spl},${Ty.pds},${S(String(s.k))},.SLEEPER.)`);
+        const el = elem("IFCTRACKELEMENT", "SLEEPER", `${G()},${oh},${S(lb.sleeper + " " + s.k)},${S(chainage(s0 + s.u))},${S(K.SLEEPERS[s.type].label)},${spl},${Ty.pds()},${S(String(s.k))}`);
         Ty.occ.push(el); mats.concrete.push(el); inPart.push(el); n.sleepers++;
         psetsOf("sleeper", TC.psetValues("sleeper", s, ctxP), el);
       }
@@ -333,55 +380,56 @@ export function trackIfc(job) {
     const tk = TRK[t.at];
     if (!tk) continue;
     const tpl = LP(tk.pl, a0), main = t.vals.main;
-    const tp = e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(t.desc || "")},${S(t.fs || lb.turnout)},${tpl},$,$,.ELEMENT.,.LONGITUDINAL.,.TURNOUTTRACK.)`);
+    const tp = X4 ? e(`IFCRAILWAYPART(${G()},${oh},${S(t.name)},${S(t.desc || "")},${S(t.fs || lb.turnout)},${tpl},$,$,.ELEMENT.,.LONGITUDINAL.,.TURNOUTTRACK.)`)
+      : e(`IFCBUILDINGSTOREY(${G()},${oh},${S(t.name)},${S(t.desc || "")},${S(t.fs || lb.turnout)},${tpl},$,$,.PARTIAL.,$)`);
     tk.kids.push(tp); n.turnouts++;   // nel binario del corretto, o del deviato se il corretto non c'è
     psetsOf("turnout", TC.psetValues("turnout", t.vals), tp);
-    const inT = [], here = () => LP(tpl, a0), tess = (m, sty) => e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(m.pos, m.idx, O.x, O.y, 5), sty)], "Tessellation")}))`);
+    const inT = [], here = () => LP(tpl, a0), tess = (m, sty) => e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(m.pos, m.idx, O.x, O.y, 5), sty)], TESS)}))`);
     // rotaie del deviatoio (dal G.E. ai giunti d'uscita, sui due binari)
     for (const r of t.rails || []) {
       if (!r.segs.length) continue;
-      const el = e(`IFCRAIL(${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + " · " + r.track)},${S(chainage(r.s0 + r.u0) + " – " + chainage(r.s0 + r.u1))},${S(K.RAILS[r.rail].label)},${here()},${railShape(r, "toRail")},$,.RAIL.)`);
+      const el = elem("IFCRAIL", "RAIL", `${G()},${oh},${S((r.side === "left" ? lb.railL : lb.railR) + " · " + r.track)},${S(chainage(r.s0 + r.u0) + " – " + chainage(r.s0 + r.u1))},${S(K.RAILS[r.rail].label)},${here()},${railShape(r, "toRail")},$`);
       railType(r.rail).occ.push(el); mats.steel.push(el); inT.push(el); n.rails++;
       psetsOf("rail", TC.psetValues("rail", r, { name: r.track, s0: r.s0, part: { i: null, u0: r.u0, u1: r.u1 }, lb }), el);
     }
     // aghi e controrotaie (a facce: la sezione cambia lungo l'ago)
     for (const b of t.blades || []) {
-      const el = e(`IFCRAIL(${G()},${oh},${S(b.which === "straight" ? lb.bladeS : lb.bladeC)},$,${S(K.RAILS[b.rail] ? K.RAILS[b.rail].label : b.rail)},${here()},${tess(b, "toPart")},$,.BLADE.)`);
+      const el = elem("IFCRAIL", "BLADE", `${G()},${oh},${S(b.which === "straight" ? lb.bladeS : lb.bladeC)},$,${S(K.RAILS[b.rail] ? K.RAILS[b.rail].label : b.rail)},${here()},${tess(b, "toPart")},$`);
       mats.steel.push(el); inT.push(el); n.blades++;
       psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     for (const c of t.checks || []) {
-      const el = e(`IFCRAIL(${G()},${oh},${S(lb.check + " · " + (c.which === "main" ? main : t.vals.branch || ""))},$,'UIC 33',${here()},${tess(c, "toPart")},$,.CHECKRAIL.)`);
+      const el = elem("IFCRAIL", "CHECKRAIL", `${G()},${oh},${S(lb.check + " · " + (c.which === "main" ? main : t.vals.branch || ""))},$,'UIC 33',${here()},${tess(c, "toPart")},$`);
       mats.steel.push(el); inT.push(el); n.checks++;
       psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     // cuore (0.6.5): il getto, un elemento coi suoi pezzi a facce; nel tipo il disegno RFI (o da quale è ricavato)
     if (t.frog) {
       const items = t.frog.parts.map((p) => styled(faceSet(p.pos, p.idx, O.x, O.y, 5), "toPart"));
-      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.frog)},${S(chainage(t.frog.sta))},${S(t.frog.fs || lb.derived + " " + t.frog.ref)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, "Tessellation")}))`)},$,.FROG.)`);
+      const el = elem("IFCTRACKELEMENT", "FROG", `${G()},${oh},${S(lb.frog)},${S(chainage(t.frog.sta))},${S(t.frog.fs || lb.derived + " " + t.frog.ref)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep(items, TESS)}))`)},$`);
       mats.steel.push(el); inT.push(el); n.frogs++;
       psetsOf("turnout", TC.psetValues("turnout", t.vals, { mat: lb.steel }), el);
     }
     // traversoni: il rettangolo estruso dalla base lungo la normale al piano delle rotaie del corretto (0.6.6: inclinati con la
     // sopraelevazione), x lungo il traversone; numero del piano di posa nel Tag
-    if (t.bearers && t.bearers.length && !BEARERT.ty) BEARERT.ty = e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(lb.bearer)},${S(lb.concrete)},$,$,$,$,$,.SLEEPER.)`);
+    if (X4 && t.bearers && t.bearers.length && !BEARERT.ty) BEARERT.ty = e(`IFCTRACKELEMENTTYPE(${G()},${oh},${S(lb.bearer)},${S(lb.concrete)},$,$,$,$,$,.SLEEPER.)`);
     for (const b of t.bearers || []) {
       const ty = `${lb.bearer} ${mm(b.w)} × ${mm(b.h)}`, solid = styled(e(`IFCEXTRUDEDAREASOLID(${rect(b.len, b.w)},${a0},${Z},${R(b.h, 4)})`), "bearer");
       const bpl = LP(tpl, A3(P3(b.o[0] - O.x, b.o[1] - O.y, b.o[2]), D3(...b.z), D3(...b.x)));
-      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""))},${S(chainage(b.sta))},${S(ty)},${bpl},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([solid], "SweptSolid")}))`)},${S(String(b.n ?? ""))},.SLEEPER.)`);
+      const el = elem("IFCTRACKELEMENT", "SLEEPER", `${G()},${oh},${S(lb.bearer + (b.n !== "" && b.n != null ? " " + b.n : ""))},${S(chainage(b.sta))},${S(ty)},${bpl},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([solid], "SweptSolid")}))`)},${S(String(b.n ?? ""))}`);
       BEARERT.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
       psetsOf("bearer", TC.psetValues("bearer", { ...b, type: ty }, { name: main, turnout: t.vals.name, lb }), el);
     }
     // traverse «F» del piano di posa: il tipo della traversa, come nei binari
     for (const q of t.plain || []) {
       const Ty = sleeperType(q.type), spl = LP(tpl, A3(P3(q.o[0] - O.x, q.o[1] - O.y, q.o[2]), D3(...q.z), D3(...q.x)));
-      const el = e(`IFCTRACKELEMENT(${G()},${oh},${S(lb.plainF)},${S(chainage(q.sta))},${S(K.SLEEPERS[q.type].label)},${spl},${Ty.pds},'F',.SLEEPER.)`);
+      const el = elem("IFCTRACKELEMENT", "SLEEPER", `${G()},${oh},${S(lb.plainF)},${S(chainage(q.sta))},${S(K.SLEEPERS[q.type].label)},${spl},${Ty.pds()},'F'`);
       Ty.occ.push(el); mats.concrete.push(el); inT.push(el); n.bearers++;
       psetsOf("bearer", TC.psetValues("bearer", { ...q, type: K.SLEEPERS[q.type].label }, { name: main, turnout: t.vals.name, lb }), el);
     }
     // ballast fra i traversoni
     if (t.slab) {
-      const el = e(`IFCCOURSE(${G()},${oh},${S(lb.toBallast)},$,${S(lb.stone)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(t.slab.pos, t.slab.idx, O.x, O.y, 4), "ballast")], "Tessellation")}))`)},$,.BALLASTBED.)`);
+      const el = elem("IFCCOURSE", "BALLASTBED", `${G()},${oh},${S(lb.toBallast)},$,${S(lb.stone)},${here()},${e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeRep([styled(faceSet(t.slab.pos, t.slab.idx, O.x, O.y, 4), "ballast")], TESS)}))`)},$`);
       mats.stone.push(el); inT.push(el); n.ballast++;
       qto(el, "Qto_CourseBaseQuantities", [["IFCQUANTITYVOLUME", "Volume", t.slab.vol]]);
       psetsOf("ballast", TC.psetValues("ballast", t.slab, { name: main, turnout: t.vals.name, from: t.vals.from, to: t.vals.to, lb }), el);   // 0.6.7: è ballast
@@ -390,7 +438,7 @@ export function trackIfc(job) {
   }
   for (const tk of TRK) if (tk.kids.length) e(`IFCRELAGGREGATES(${G()},${oh},$,$,${tk.rp},(${tk.kids.join(",")}))`);
   for (const T of [...RAILTYPES.values(), ...SLTYPES.values(), BEARERT]) if (T.ty && T.occ.length) e(`IFCRELDEFINESBYTYPE(${G()},${oh},$,$,(${T.occ.join(",")}),${T.ty})`);
-  for (const [k, cat] of [["steel", "Steel"], ["concrete", "Concrete"], ["stone", "Aggregate"]]) if (mats[k].length) e(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${mats[k].join(",")}),${e(`IFCMATERIAL(${S(lb[k])},$,${S(cat)})`)})`);
+  for (const [k, cat] of [["steel", "Steel"], ["concrete", "Concrete"], ["stone", "Aggregate"]]) if (mats[k].length) e(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${mats[k].join(",")}),${e(`IFCMATERIAL(${S(lb[k])}${V2 ? "" : `,$,${S(cat)}`})`)})`);
   // 0.4.1: Pset del progetto (i binari esportati) e del sito (la sua origine)
   psetsOf("project", TC.psetValues("project", (job.tracks || []).map((t) => ({ name: t.name, parts: t.parts || [], L: t.T.H.length, s0: t.T.s0 || 0 })), { name: job.name || "" }), proj);
   psetsOf("site", TC.psetValues("site", { E: O.x, N: O.y }, { name: job.name || "" }), site);
@@ -400,9 +448,9 @@ export function trackIfc(job) {
   const iso = date.toISOString().slice(0, 19);
   const text = [
     "ISO-10303-21;", "HEADER;",
-    "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
+    `FILE_DESCRIPTION(('ViewDefinition [${X4 ? "ReferenceView" : V2 ? "CoordinationView_V2.0" : "ReferenceView_V1.2"}]'),'2;1');`,
     `FILE_NAME(${S((job.fileName || job.name || "railway-track") + ".ifc")},'${iso}',(''),('viewifc.com'),${S(job.app.name + " " + job.app.version)},'viewifc.com','');`,
-    "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", ...L, "ENDSEC;", "END-ISO-10303-21;", "",
+    `FILE_SCHEMA(('${SCH}'));`, "ENDSEC;", "DATA;", ...L, "ENDSEC;", "END-ISO-10303-21;", "",
   ].join("\n");
   return { text, n };
 }

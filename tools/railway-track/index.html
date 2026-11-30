@@ -679,8 +679,10 @@ const I18N = {
     "dw.edit": "Layer e taratura del disegno", "dw.editNote": "Dal progetto salvato: si cambiano verso, progressiva iniziale e taratura; per altri layer riapri i disegni.",
     "dw.src": "Dal disegno: pianta «{p}», livelletta «{q}». Le clotoidi del disegno sono tratti rettilinei corti.",
     "ix.btn": "Esporta IFC", "ix.btnT": "Scarica un IFC 4x3 con assi, rotaie, traverse una per una, ballast e Pset, nelle coordinate dei binari",
-    "ix.title": "Esporta IFC 4x3", "ix.tracks": "Binari", "ix.nSl": "{n} traverse", "ix.align": "Assi dei binari (IfcAlignment)", "ix.go": "Esporta",
-    "ix.help": "Coordinate del file = quelle dei binari (niente IfcMapConversion): si federa così com'è, anche coi modelli di Civil 3D. Per binario un IfcRailwayPart .TRACK.; per tratto (senza tratti, uno al km) le due rotaie (IfcRail: il profilo vero estruso lungo la rotaia, entro 1 mm) e il ballast (IfcCourse .BALLASTBED.) che raccoglie gli intasi fra le traverse; le traverse una per una (IfcTrackElement .SLEEPER.), la forma del tipo scritta una volta. Pset dal modello del pannello Pset, anche per il progetto (IfcProject) e il sito (IfcSite); lunghezza e volume del ballast anche in Qto_CourseBaseQuantities. I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello): un IfcRailwayPart .TURNOUTTRACK. dentro il suo .TRACK., con le rotaie dal giunto d'inizio ai giunti d'uscita dei due binari (IfcRail .RAIL.), gli aghi (.BLADE.), il cuore (IfcTrackElement .FROG.), le controrotaie (.CHECKRAIL.), i traversoni uno per uno (IfcTrackElement .SLEEPER., col numero del piano di posa), le traverse «F» e il ballast fra i traversoni.",
+    "ix.title": "Esporta IFC", "ix.tracks": "Binari", "ix.nSl": "{n} traverse", "ix.align": "Assi dei binari (IfcAlignment)", "ix.go": "Esporta",
+    "ix.schema": "Schema", "ix.s43": "IFC 4x3 ADD2 — classi ferroviarie e assi", "ix.s4": "IFC 4 — IfcBuildingElementProxy, senza assi", "ix.s23": "IFC 2x3 — IfcBuildingElementProxy, senza assi",
+    "ix.schemaHelp": "IFC 4 e 2x3 non hanno le classi ferroviarie né gli assi: rotaie, traverse, ballast e intasi diventano IfcBuildingElementProxy senza PredefinedType e senza tipi (come chiedono i controlli IDS «elementi senza PredefinedType»), ogni binario un IfcBuildingStorey dentro un IfcBuilding, ogni deviatoio un IfcBuildingStorey parziale nel suo binario. Nomi, progressive, Pset, Qto, materiali e forme restano gli stessi; in 2x3 le forme a facce sono IfcFacetedBrep.",
+    "ix.help": "Coordinate del file = quelle dei binari (niente IfcMapConversion): si federa così com'è, anche coi modelli di Civil 3D. Per binario un IfcRailwayPart .TRACK.; per tratto (senza tratti, uno al km) le due rotaie (IfcRail: il profilo vero estruso lungo la rotaia, entro 1 mm) e il ballast (IfcCourse .BALLASTBED.) che raccoglie gli intasi fra le traverse (anche loro coi Pset del ballast); le traverse una per una (IfcTrackElement .SLEEPER.), la forma del tipo scritta una volta. Pset dal modello del pannello Pset, anche per il progetto (IfcProject) e il sito (IfcSite); lunghezza e volume del ballast anche in Qto_CourseBaseQuantities. I deviatoi vanno col binario del loro corretto (o col deviato, se si esporta solo quello): un IfcRailwayPart .TURNOUTTRACK. dentro il suo .TRACK., con le rotaie dal giunto d'inizio ai giunti d'uscita dei due binari (IfcRail .RAIL.), gli aghi (.BLADE.), il cuore (IfcTrackElement .FROG.), le controrotaie (.CHECKRAIL.), i traversoni uno per uno (IfcTrackElement .SLEEPER., col numero del piano di posa), le traverse «F» e il ballast fra i traversoni.",
     "ix.none": "Nessun binario scelto.", "ix.busy": "Scrivo l'IFC…", "ix.done": "IFC esportato: {f} — {r} rotaie, {s} traverse, {t} deviatoi con {tb} traversoni, {b} ballast con {c} intasi, {a} assi, {mb} MB.", "ix.fail": "IFC non esportato: {m}",
     "ix.fastTitle": "Modalità fast accesa", "ix.fastBody": "Con la modalità fast la linea delle rotaie e le sezioni del ballast si prendono ogni 10 m: in curva sarebbero spezzate. Esporto al passo pieno? Traverse e assi non cambiano col passo.",
     "ix.fastFull": "Passo pieno ed esporta", "ix.fastAsIs": "Esporta così (10 m)",
@@ -869,8 +871,10 @@ const I18N = {
     "dw.edit": "Drawing layers and calibration", "dw.editNote": "From the saved project: direction, start chainage and calibration can change; for other layers reopen the drawings.",
     "dw.src": "From drawings: plan “{p}”, design level “{q}”. The drawing's clothoids are short straight pieces.",
     "ix.btn": "Export IFC", "ix.btnT": "Download an IFC 4x3 with alignments, rails, sleepers one by one, ballast and Psets, in the tracks' coordinates",
-    "ix.title": "Export IFC 4x3", "ix.tracks": "Tracks", "ix.nSl": "{n} sleepers", "ix.align": "Track alignments (IfcAlignment)", "ix.go": "Export",
-    "ix.help": "File coordinates = the tracks' coordinates (no IfcMapConversion): it federates as is, Civil 3D models included. One IfcRailwayPart .TRACK. per track; per section (without sections, one per km) the two rails (IfcRail: the true profile extruded along the rail, within 1 mm) and the ballast (IfcCourse .BALLASTBED.) holding the cribs between sleepers; sleepers one by one (IfcTrackElement .SLEEPER.), the type's shape written once. Psets from the template of the Psets panel, also for the project (IfcProject) and the site (IfcSite); ballast length and volume also in Qto_CourseBaseQuantities. Turnouts go with the track of their main line (or with the diverging track, if only that one is exported): an IfcRailwayPart .TURNOUTTRACK. inside its .TRACK., with the rails from the begin joint to the end joints of both tracks (IfcRail .RAIL.), the switch blades (.BLADE.), the crossing (IfcTrackElement .FROG.), the check rails (.CHECKRAIL.), the bearers one by one (IfcTrackElement .SLEEPER., with the layout number), the «F» sleepers and the ballast between the bearers.",
+    "ix.title": "Export IFC", "ix.tracks": "Tracks", "ix.nSl": "{n} sleepers", "ix.align": "Track alignments (IfcAlignment)", "ix.go": "Export",
+    "ix.schema": "Schema", "ix.s43": "IFC 4x3 ADD2 — railway classes and alignments", "ix.s4": "IFC 4 — IfcBuildingElementProxy, no alignments", "ix.s23": "IFC 2x3 — IfcBuildingElementProxy, no alignments",
+    "ix.schemaHelp": "IFC 4 and 2x3 have neither the railway classes nor alignments: rails, sleepers, ballast and cribs become IfcBuildingElementProxy without PredefinedType and without types (as the «elements without PredefinedType» IDS checks require), each track an IfcBuildingStorey inside an IfcBuilding, each turnout a partial IfcBuildingStorey in its track. Names, chainages, Psets, Qtos, materials and shapes stay the same; in 2x3 the faceted shapes are IfcFacetedBrep.",
+    "ix.help": "File coordinates = the tracks' coordinates (no IfcMapConversion): it federates as is, Civil 3D models included. One IfcRailwayPart .TRACK. per track; per section (without sections, one per km) the two rails (IfcRail: the true profile extruded along the rail, within 1 mm) and the ballast (IfcCourse .BALLASTBED.) holding the cribs between sleepers (they carry the ballast Psets too); sleepers one by one (IfcTrackElement .SLEEPER.), the type's shape written once. Psets from the template of the Psets panel, also for the project (IfcProject) and the site (IfcSite); ballast length and volume also in Qto_CourseBaseQuantities. Turnouts go with the track of their main line (or with the diverging track, if only that one is exported): an IfcRailwayPart .TURNOUTTRACK. inside its .TRACK., with the rails from the begin joint to the end joints of both tracks (IfcRail .RAIL.), the switch blades (.BLADE.), the crossing (IfcTrackElement .FROG.), the check rails (.CHECKRAIL.), the bearers one by one (IfcTrackElement .SLEEPER., with the layout number), the «F» sleepers and the ballast between the bearers.",
     "ix.none": "No track chosen.", "ix.busy": "Writing the IFC…", "ix.done": "IFC exported: {f} — {r} rails, {s} sleepers, {t} turnouts with {tb} bearers, {b} ballast with {c} cribs, {a} alignments, {mb} MB.", "ix.fail": "IFC not exported: {m}",
     "ix.fastTitle": "Fast mode is on", "ix.fastBody": "In fast mode the rail line and the ballast sections are taken every 10 m: in curves they would be broken. Export at the full step? Sleepers and alignments do not depend on the step.",
     "ix.fastFull": "Full step and export", "ix.fastAsIs": "Export as is (10 m)",
@@ -962,15 +966,15 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
 import * as IO from "../railway-ocs/ocs-io.js?v=0.24.0";
-import * as TK from "./track-io.js?v=0.6.7";
-import * as CAT from "./track-catalog.js?v=0.6.7";
-import * as TC from "./track-core.js?v=0.6.7";
-import * as DS from "./track-design.js?v=0.6.7";
-import * as TO from "./track-turnouts.js?v=0.6.7";
-import * as SW from "./track-switch.js?v=0.6.7";
+import * as TK from "./track-io.js?v=0.6.8";
+import * as CAT from "./track-catalog.js?v=0.6.8";
+import * as TC from "./track-core.js?v=0.6.8";
+import * as DS from "./track-design.js?v=0.6.8";
+import * as TO from "./track-turnouts.js?v=0.6.8";
+import * as SW from "./track-switch.js?v=0.6.8";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 
-const TOOL_VERSION = "0.6.7";
+const TOOL_VERSION = "0.6.8";
 const $ = (id) => document.getElementById(id);
 let LANG = "it";
 function tr(k, vars) {
@@ -1107,7 +1111,8 @@ function setActive(i) {
 }
 
 const UI_KEY = "viewifc_railway_track_ui";
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: S.view, fast: S.fast, podOff: S.podOff, pvOff: S.pvOff, treeOff: S.treeOff, closed: S.closed, treeOpen: S.treeOpen, treeW: S.treeW, podW: S.podW })); } catch (e) {} }
+const IFC_SCHEMAS = ["IFC4X3_ADD2", "IFC4", "IFC2X3"];   // 0.6.8: export IFC nativo nei tre schemi (track-ifc.js job.schema)
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: S.view, fast: S.fast, podOff: S.podOff, pvOff: S.pvOff, treeOff: S.treeOff, closed: S.closed, treeOpen: S.treeOpen, treeW: S.treeW, podW: S.podW, ifcSchema: S.ifcSchema })); } catch (e) {} }
 (function loadUi() {
   try {
     const u = JSON.parse(localStorage.getItem(UI_KEY) || "null");
@@ -1117,6 +1122,7 @@ function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: S.
     if (u.treeOpen) S.treeOpen = u.treeOpen;
     for (const k of ["fast", "podOff", "pvOff", "treeOff"]) if (u[k] !== undefined) S[k] = !!u[k];
     for (const k of ["treeW", "podW"]) if (Number.isFinite(u[k]) && u[k] > 0) S[k] = u[k];
+    if (IFC_SCHEMAS.includes(u.ifcSchema)) S.ifcSchema = u.ifcSchema;   // 0.6.8: lo schema dell'ultimo export IFC
   } catch (e) {}
 })();
 
@@ -4639,16 +4645,23 @@ function exportDialog(kind) {
   let h = `<div class="row"><label for="dlgName">${esc(tr("prj.file"))}</label><div class="numbox"><input id="dlgName" class="txt" value="${esc(fileBase())}" spellcheck="false"><span>${ext}</span></div></div>`;
   h += `<div class="sub">${esc(tr("ix.tracks"))}</div>`;
   for (const t of S.tracks) h += `<label class="chk"><input type="checkbox" data-ix="${t.id}" checked><span>${esc(t.name)} · ${esc(tr("ix.nSl", { n: ni(armData(t).stats.n) }))}</span></label>`;
-  if (!dxf) h += `<div class="sub">IFC</div><label class="chk"><input type="checkbox" id="ixAlign" checked><span>${esc(tr("ix.align"))}</span></label>`;
+  if (!dxf) {
+    // 0.6.8: lo schema (4x3, 4, 2x3); gli assi solo in 4x3
+    const sc = S.ifcSchema || "IFC4X3_ADD2", lbl = { IFC4X3_ADD2: tr("ix.s43"), IFC4: tr("ix.s4"), IFC2X3: tr("ix.s23") };
+    h += `<div class="sub">IFC</div><div class="row"><label for="ixSchema">${esc(tr("ix.schema"))}</label><select id="ixSchema" class="sel">${IFC_SCHEMAS.map((v) => opt(v, lbl[v], sc)).join("")}</select></div>`;
+    h += `<label class="chk"><input type="checkbox" id="ixAlign" checked><span>${esc(tr("ix.align"))}</span></label><p class="help" id="ixSchemaHelp">${esc(tr("ix.schemaHelp"))}</p>`;
+  }
   h += `<p class="help">${esc(dxf ? tr("dx.help") : tr("ix.help"))}</p>`;
   dlgOpen(dxf ? tr("dx.title") : tr("ix.title"), h, [
     { label: tr("prj.cancel"), run: dlgClose },
     { label: tr("ix.go"), primary: true, run: () => {
       const o = {
-        name: $("dlgName").value.replace(dxf ? /\.dxf$/i : /\.ifc$/i, "").replace(/[\\/:*?"<>|]+/g, "_").trim() || fileBase(), align: !dxf && $("ixAlign").checked,
+        name: $("dlgName").value.replace(dxf ? /\.dxf$/i : /\.ifc$/i, "").replace(/[\\/:*?"<>|]+/g, "_").trim() || fileBase(), schema: dxf ? null : $("ixSchema").value,
+        align: !dxf && $("ixAlign").checked && $("ixSchema").value === "IFC4X3_ADD2",
         ids: [...$("dlgBody").querySelectorAll("[data-ix]")].filter((el) => el.checked).map((el) => +el.dataset.ix),
       };
       if (!o.ids.length) { toast(tr("ix.none"), true); return; }
+      if (!dxf) { S.ifcSchema = o.schema; saveUi(); }
       dlgClose();
       if (!S.fast) { run(o, stepNow()); return; }
       dlgOpen(tr("ix.fastTitle"), `<p class="note">${esc(tr("ix.fastBody"))}</p>`, [
@@ -4659,15 +4672,22 @@ function exportDialog(kind) {
     } },
   ]);
 }
-const ifcDialog = () => exportDialog("ifc"), dxfDialog = () => exportDialog("dxf");
+const ifcDialog = () => {
+  exportDialog("ifc");
+  // 0.6.8: in IFC 4 e 2x3 niente assi (la casella si spegne) e la nota sulle classi
+  const sc = $("ixSchema"), al = $("ixAlign"), hp = $("ixSchemaHelp");
+  if (!sc) return;
+  const sync = () => { const x4 = sc.value === "IFC4X3_ADD2"; al.disabled = !x4; al.closest("label").classList.toggle("off", !x4); hp.hidden = x4; };
+  sc.addEventListener("change", sync); sync();
+}, dxfDialog = () => exportDialog("dxf");
 async function exportIfc(o, step) {
   busy(tr("ix.busy")); await frame();
   try {
-    const X = await import("./track-ifc.js?v=0.6.7");
+    const X = await import("./track-ifc.js?v=0.6.8");
     const tpl = psetTpl();
     const sel = S.tracks.filter((t) => o.ids.includes(t.id));
     const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, gauge: (t.cant && t.cant.gauge) || 1.5, align: o.align, parts: piecesOf(t, step) }));
-    const out = X.trackIfc({ name: o.name, fileName: o.name, app: { name: "viewifc.com — " + tr("nav.here"), version: TOOL_VERSION },
+    const out = X.trackIfc({ name: o.name, fileName: o.name, schema: o.schema, app: { name: "viewifc.com — " + tr("nav.here"), version: TOOL_VERSION },
       origin: { x: Math.round(G.O.x), y: Math.round(G.O.y) }, labels: ifcLabels(), resolve: (kind, v) => psetResolve(kind, v, tpl), tracks, turnouts: toExport(sel, step) });
     download(o.name + ".ifc", out.text, "application/x-step");
     busy("");
@@ -4686,7 +4706,7 @@ const dxfLabels = () => ({ ...ifcLabels(), lRails: tr("dx.lRails"), lSleepers: t
 async function exportDxf(o, step) {
   busy(tr("dx.busy")); await frame();
   try {
-    const X = await import("./track-dxf.js?v=0.6.7");
+    const X = await import("./track-dxf.js?v=0.6.8");
     const tpl = psetTpl();
     const sel = S.tracks.filter((t) => o.ids.includes(t.id));
     const tracks = sel.map((t) => ({ name: t.name, T: derivedOf(t).T, parts: piecesOf(t, step) }));

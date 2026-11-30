@@ -49,9 +49,9 @@
    è inclinato come le rotaie del corretto.
    ========================================================================= */
 import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
-import * as K from "./track-catalog.js?v=0.6.7";
-import * as TC from "./track-core.js?v=0.6.7";
-import * as TO from "./track-turnouts.js?v=0.6.7";
+import * as K from "./track-catalog.js?v=0.6.8";
+import * as TC from "./track-core.js?v=0.6.8";
+import * as TO from "./track-turnouts.js?v=0.6.8";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
