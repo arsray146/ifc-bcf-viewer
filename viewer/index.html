@@ -1148,6 +1148,9 @@ input[type=file]{display:none}
 .sec-opt svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--lime-deep);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .sec-nm{font-size:13px;color:var(--text)}
 #btnAlign.btn-ico{display:inline-flex;align-items:center;gap:7px}
+#toolbar #btnShot{padding:6px 10px}
+main.tb-docked #toolbar #btnShot{padding:4px 9px}
+#btnShot svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--lime-deep);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 #btnAlign .al-ic{width:18px;height:18px;fill:none;stroke:#e0322c;stroke-width:2.4;stroke-linecap:round}
 #btnAlign.al-on{background:var(--lime);border-color:var(--lime-deep);color:var(--lime-ink)}
 #btnAlign .al-caret{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;margin-left:1px}
@@ -1780,6 +1783,8 @@ input.cb-sw:hover,input.cb-sw:focus-visible{outline:2px solid var(--lime-deep);o
       <label class="tgl"><input type="checkbox" id="tglIsolate"> <span data-i18n="tgl.isolate">Isola selezione</span></label>
       <label class="tgl" id="tglSpacesWrap" style="display:none" data-i18n-title="title.spaces" title="Mostra i locali (IfcSpace) come volumi trasparenti: clic su un locale per nome, area e proprietà"><input type="checkbox" id="tglSpaces"> <span data-i18n="tgl.spaces">Locali</span></label>
       <label class="tgl" id="tglSnapWrap" style="display:none"><input type="checkbox" id="tglSnap" disabled> <span data-i18n="tgl.snap">Snapshot in sovrapposizione</span></label>
+      <span class="tb-sep"></span>
+      <button id="btnShot" data-i18n-title="title.shot" title="Salva un'immagine PNG di ciò che stai inquadrando, senza l'interfaccia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.2h3.6l1.7-2.6h6.4l1.7 2.6h3.6v10.6H3.5z"/><circle cx="12" cy="13.3" r="3.3"/></svg></button>
       </div>
       <div id="secHint" hidden><span class="sh-pick" data-i18n-html="secHint.pick"><kbd>Alt</kbd>+clic su una faccia: posiziona il piano</span><span class="sh-move" data-i18n-html="secHint.move"><kbd>Shift</kbd>+trascina: sposta il piano &nbsp;·&nbsp; <kbd>Alt</kbd>+clic: riposiziona &nbsp;·&nbsp; <kbd>Ctrl</kbd>+<kbd>Z</kbd>: annulla &nbsp;·&nbsp; <kbd>Esc</kbd>: togli</span></div>
     </div>
@@ -1973,17 +1978,17 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
    bottone rispondeva ("Carica IFC non funziona più"). Con l'URL che cambia a
    ogni release il .js vecchio in cache non viene più usato. vendor/ resta
    senza versione: cambia solo quando si aggiornano three o web-ifc. */
-import { readLASHeader, parseLAS } from "./las.js?v=2.15.1";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
-import { parseE57, e57PointCount } from "./e57.js?v=2.15.1";           // studio import PointCloud (E57)
-import { parseIds, evaluateIds } from "./ids.js?v=2.15.1";             // feature Controlli IDS
-import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.15.1";  // feature QTO (v2.5.0)
+import { readLASHeader, parseLAS } from "./las.js?v=2.16.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
+import { parseE57, e57PointCount } from "./e57.js?v=2.16.0";           // studio import PointCloud (E57)
+import { parseIds, evaluateIds } from "./ids.js?v=2.16.0";             // feature Controlli IDS
+import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.16.0";  // feature QTO (v2.5.0)
 import { TriBvh, hardPair, clearancePair, penetrationPair, broadPhase, expandClassName, clashKey,
-         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.15.1";  // clash detection (v2.6.0) + distanze nuvola
+         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.16.0";  // clash detection (v2.6.0) + distanze nuvola
 import { makeCodebook, matchCodeProp, classifyElement, summarize as summarizeCodes, stubCsv,
-         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.15.1";  // studio verifica nuvola ↔ modello
-import * as SRCH from "./search.js?v=2.15.1";                          // feature Cerca (v2.10.0): confronti, regole, CSV
-import * as CAPS from "./caps.js?v=2.15.1";                            // tappi pieni delle sezioni (v2.10.2)
-import * as CBY from "./colorby.js?v=2.15.1";                          // feature Colora (v2.11.0): legenda, palette, pittura
+         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.16.0";  // studio verifica nuvola ↔ modello
+import * as SRCH from "./search.js?v=2.16.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
+import * as CAPS from "./caps.js?v=2.16.0";                            // tappi pieni delle sezioni (v2.10.2)
+import * as CBY from "./colorby.js?v=2.16.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
 import * as WebIFC from "./vendor/web-ifc-api.js";
 
 /* ============================================================================
@@ -2086,7 +2091,7 @@ import * as WebIFC from "./vendor/web-ifc-api.js";
 /* ============================ stato globale ============================ */
 /* Lo stato è dichiarato NELLA sezione che lo usa (vedi indice); qui vivono solo
    le costanti trasversali a tutto il modulo. */
-const APP_VERSION = "2.15.1";
+const APP_VERSION = "2.16.0";
 const $ = (id) => document.getElementById(id);
 
 /* ============================ i18n IT/EN ============================ */
@@ -2361,6 +2366,9 @@ const STRINGS = {
     "detail.resize": "Trascina per ridimensionare il pannello",
     "btn.fit": "Zoom esteso", "title.fit": "Inquadra tutti i modelli (doppio clic rotella)",
     "btn.walk": "Walk", "title.walk": "Modalità Walk: W/A/S/D o frecce per muoversi, trascina per guardare, Esc per uscire",
+    "title.shot": "Salva un'immagine PNG di ciò che stai inquadrando, senza l'interfaccia",
+    "toast.shot": "Immagine salvata: {f}", "toast.shotEmpty": "Niente da fotografare: carica prima un modello o una nuvola",
+    "toast.shotErr": "Immagine non salvata: {e}",
     "navHelp": "Orbita: tasto sx &nbsp;·&nbsp; Pan: rotella premuta &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× clic rotella: zoom esteso",
     "drop.big": "Trascina qui i file IFC e BCF",
     "drop.small": "Oppure usa i pulsanti in alto. Clic su un elemento nel 3D per leggerne le proprietà, <kbd>Esc</kbd> per deselezionare. Doppio clic su un modello in elenco per inquadrarlo.",
@@ -2969,6 +2977,9 @@ const STRINGS = {
     "detail.resize": "Drag to resize the panel",
     "btn.fit": "Zoom to fit", "title.fit": "Frame all models (double-click wheel)",
     "btn.walk": "Walk", "title.walk": "Walk mode: W/A/S/D or arrows to move, drag to look, Esc to exit",
+    "title.shot": "Save a PNG image of what you are framing, without the interface",
+    "toast.shot": "Image saved: {f}", "toast.shotEmpty": "Nothing to capture: load a model or a point cloud first",
+    "toast.shotErr": "Image not saved: {e}",
     "navHelp": "Orbit: left button &nbsp;·&nbsp; Pan: wheel pressed &nbsp;·&nbsp; Zoom: scroll &nbsp;·&nbsp; 2× wheel click: zoom to fit",
     "drop.big": "Drag IFC and BCF files here",
     "drop.small": "Or use the buttons above. Click an element in 3D to read its properties, <kbd>Esc</kbd> to deselect. Double-click a model in the list to frame it.",
@@ -15398,6 +15409,49 @@ async function c2dSaveShot() {
 
 $("btnC2dRun") && $("btnC2dRun").addEventListener("click", runC2dCheck);
 $("btnC2dShot") && $("btnC2dShot").addEventListener("click", c2dSaveShot);
+
+/* v2.16.0 — Immagine della vista: ciò che la camera inquadra, alla risoluzione del canvas, senza
+   l'interfaccia. Pannelli, pillole, etichette e minimap sono HTML sopra il canvas e restano fuori da
+   soli; dentro la scena si spengono per il solo disegno della foto gli AIUTI degli strumenti: cornice
+   e maniglie del box di sezione, quadro del piano su faccia, rettangolo della sezione asse, pallino
+   del pivot d'orbita, marcatore del punto di clash. Resta tutto ciò che descrive il modello: tagli e
+   tappi, selezione ed evidenze, Colora, locali, asse, nuvole. La camera non si tocca (anche in Walk).
+   Render e lettura nello stesso passo, senza await in mezzo (niente preserveDrawingBuffer, v2.15.1). */
+function _viewShotName() {
+  const clean = n => String(n || "").replace(/\.[^.]*$/, "").replace(/[\\/:*?"<>|]+/g, "_").replace(/[.\s]+$/, "").trim();
+  let base = models.length === 1 ? clean(models[0].name)
+           : models.length ? _shotWorkCode()
+           : clean(PCLOUD.sources[0] && PCLOUD.sources[0].name);
+  if (!base) base = LANG === "it" ? "vista" : "view";
+  const d = new Date(), p2 = n => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
+  return `${base}_${LANG === "it" ? "vista" : "view"}_${stamp}.png`;
+}
+async function saveViewImage() {
+  if (_loadingOn) return;                              // dietro il velo di caricamento la scena è a metà
+  if (!models.length && !PCLOUD.sources.length) { toast(tr("toast.shotEmpty")); return; }
+  const aids = [sbHandleGroup, sbWire, SECPL.group, ALNSEC.group, _pvDot, CLASH.marker].filter(o => o && o.visible);
+  const c = document.createElement("canvas");
+  try {
+    for (const o of aids) o.visible = false;
+    /* pieno dettaglio: il LOD di movimento delle nuvole e lo sfoltimento del modello (v2.15.0) */
+    for (const src of PCLOUD.sources) src.points.geometry.setDrawRange(0, src.c2dLimit || src.count);
+    _pcLastMoving = null;                              // il loop rivaluta il LOD delle nuvole al prossimo fotogramma
+    _lodRest();
+    renderer.render(scene, camera);
+    const gl = renderer.domElement;
+    c.width = gl.width; c.height = gl.height;
+    c.getContext("2d").drawImage(gl, 0, 0);            // copia subito: il buffer WebGL non sopravvive al fotogramma
+  } finally {
+    for (const o of aids) o.visible = true;
+  }
+  const name = _viewShotName();
+  const blob = await new Promise(res => c.toBlob(res, "image/png"));
+  if (!blob) { toast(tr("toast.shotErr", { e: "PNG" })); return; }
+  triggerDownload(blob, name);
+  toast(tr("toast.shot", { f: name }));
+}
+$("btnShot").addEventListener("click", () => { saveViewImage().catch(e => { console.error(e); toast(tr("toast.shotErr", { e: e.message || e })); }); });
 /* due soglie: scambia gli input e fa comparire il pannello di mappatura codici
    (la geometria si invalida da sé: la modalità è nella firma _c2dSig) */
 $("c2dDual") && $("c2dDual").addEventListener("change", () => {
