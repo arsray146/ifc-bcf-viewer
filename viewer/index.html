@@ -1978,17 +1978,17 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
    bottone rispondeva ("Carica IFC non funziona più"). Con l'URL che cambia a
    ogni release il .js vecchio in cache non viene più usato. vendor/ resta
    senza versione: cambia solo quando si aggiornano three o web-ifc. */
-import { readLASHeader, parseLAS } from "./las.js?v=2.16.0";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
-import { parseE57, e57PointCount } from "./e57.js?v=2.16.0";           // studio import PointCloud (E57)
-import { parseIds, evaluateIds } from "./ids.js?v=2.16.0";             // feature Controlli IDS
-import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.16.0";  // feature QTO (v2.5.0)
+import { readLASHeader, parseLAS } from "./las.js?v=2.16.1";            // studio import PointCloud (LAS, a fette dalla 2.9.2)
+import { parseE57, e57PointCount } from "./e57.js?v=2.16.1";           // studio import PointCloud (E57)
+import { parseIds, evaluateIds } from "./ids.js?v=2.16.1";             // feature Controlli IDS
+import { aggregateQto, toCsv, toNumber, formatNum, STD_COLS } from "./qto.js?v=2.16.1";  // feature QTO (v2.5.0)
 import { TriBvh, hardPair, clearancePair, penetrationPair, broadPhase, expandClassName, clashKey,
-         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.16.0";  // clash detection (v2.6.0) + distanze nuvola
+         parseMatrixCsv, matrixToCsv, matrixToRules, nearestBlock } from "./clash.js?v=2.16.1";  // clash detection (v2.6.0) + distanze nuvola
 import { makeCodebook, matchCodeProp, classifyElement, summarize as summarizeCodes, stubCsv,
-         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.16.0";  // studio verifica nuvola ↔ modello
-import * as SRCH from "./search.js?v=2.16.0";                          // feature Cerca (v2.10.0): confronti, regole, CSV
-import * as CAPS from "./caps.js?v=2.16.0";                            // tappi pieni delle sezioni (v2.10.2)
-import * as CBY from "./colorby.js?v=2.16.0";                          // feature Colora (v2.11.0): legenda, palette, pittura
+         parseCodebookCsv, PROP_ALIASES, IFC_FALLBACK } from "./wbs.js?v=2.16.1";  // studio verifica nuvola ↔ modello
+import * as SRCH from "./search.js?v=2.16.1";                          // feature Cerca (v2.10.0): confronti, regole, CSV
+import * as CAPS from "./caps.js?v=2.16.1";                            // tappi pieni delle sezioni (v2.10.2)
+import * as CBY from "./colorby.js?v=2.16.1";                          // feature Colora (v2.11.0): legenda, palette, pittura
 import * as WebIFC from "./vendor/web-ifc-api.js";
 
 /* ============================================================================
@@ -2091,7 +2091,7 @@ import * as WebIFC from "./vendor/web-ifc-api.js";
 /* ============================ stato globale ============================ */
 /* Lo stato è dichiarato NELLA sezione che lo usa (vedi indice); qui vivono solo
    le costanti trasversali a tutto il modulo. */
-const APP_VERSION = "2.16.0";
+const APP_VERSION = "2.16.1";
 const $ = (id) => document.getElementById(id);
 
 /* ============================ i18n IT/EN ============================ */
@@ -6089,12 +6089,42 @@ $("tglIsolate").addEventListener("change", (e) => { isolateOn = e.target.checked
 /* v1.9.8 — spigoli sempre attivi: il toggle "Spigoli" è stato rimosso dalla toolbar
    (edgesOn resta true). */
 
+/* v2.16.1 — GUID → elemento anche per le entità SENZA geometria. expressByGuid nasce dallo
+   streaming delle mesh: ci sono solo gli elementi con geometria. Il controllo IDS invece legge
+   tutto il file (pset, classi citate dall'IDS) e segnala anche IfcProject, IfcSite, piani, tipi…:
+   l'export BCF scrive i loro GUID e alla reimportazione «Solo nei modelli caricati» nascondeva
+   quelle issue (lo stesso per i report Solibri sulle stesse entità). Seconda mappa per modello,
+   costruita alla prima richiesta: struttura spaziale (SPATIAL_TYPES, locali compresi, che non
+   entrano nell'universo degli elementi) e tipi (IfcTypeObject e sottotipi), più tutto ciò che il
+   controllo IDS ha esaminato (buildIdsViews). guidByExpress/expressByGuid restano com'erano:
+   sono l'universo degli elementi di Cerca, computi, clash e Colora. */
+function guidExtraOf(m) {
+  if (m._guidExtra) return m._guidExtra;
+  const map = new Map();
+  if (m.api) {
+    const add = (ids) => {
+      for (let i = 0; i < ids.size(); i++) {
+        const eid = ids.get(i);
+        if (m.guidByExpress.has(eid)) continue;
+        try { const g = unwrap(m.api.GetLine(m.modelID, eid).GlobalId); if (g) map.set(g, eid); } catch (e) { /* linea illeggibile */ }
+      }
+    };
+    for (const t of SPATIAL_TYPES) { try { add(m.api.GetLineIDsWithType(m.modelID, t)); } catch (e) { /* tipo assente nello schema */ } }
+    if (WebIFC.IFCTYPEOBJECT !== undefined) { try { add(m.api.GetLineIDsWithType(m.modelID, WebIFC.IFCTYPEOBJECT, true)); } catch (e) { /* idem */ } }
+  }
+  m._guidExtra = map;
+  return map;
+}
+function eidByGuid(m, g) {
+  const eid = m.expressByGuid.get(g);
+  return eid !== undefined ? eid : guidExtraOf(m).get(g);
+}
 function resolveGuids(guids) {
   const found = [], missing = [];
   for (const g of guids) {
     let hit = null;
     for (const m of models) {
-      const eid = m.expressByGuid.get(g);
+      const eid = eidByGuid(m, g);
       if (eid !== undefined) { hit = { model: m, eid }; break; }
     }
     if (hit) found.push({ ...hit, guid: g }); else missing.push(g);
@@ -7232,6 +7262,9 @@ function buildIdsViews() {
     }
     for (const eid of cand) { const v = buildElementView(m, eid); if (v) views.push(v); }
   }
+  /* i GUID senza geometria esaminati qui finiscono nel BCF delle non conformità: la reimportazione
+     deve ritrovarli nei modelli caricati (v2.16.1) */
+  for (const v of views) if (v.globalId && !v.model.expressByGuid.has(v.globalId)) guidExtraOf(v.model).set(v.globalId, v.eid);
   idsViewsCache = views;
   return views;
 }
@@ -7583,7 +7616,7 @@ function topicInLoadedModels(t) {
   for (const vp of t.viewpoints) {
     for (const g of vp.selection) {
       hasRefs = true;
-      for (const m of models) if (m.expressByGuid.has(g)) return true;
+      for (const m of models) if (eidByGuid(m, g) !== undefined) return true;
     }
   }
   return !hasRefs;
@@ -9828,7 +9861,7 @@ window.__apeClashQA = {
 
 function reportInLoadedModels(t) {
   if (!t.components.length) return true;
-  for (const c of t.components) for (const m of models) if (m.expressByGuid.has(c.guid)) return true;
+  for (const c of t.components) for (const m of models) if (eidByGuid(m, c.guid) !== undefined) return true;
   return false;
 }
 function baseReports() {
@@ -9921,7 +9954,7 @@ function openReportTopic(t) {
   for (const c of t.components) {
     let hit = false;
     for (const m of models) {
-      const eid = m.expressByGuid.get(c.guid);
+      const eid = eidByGuid(m, c.guid);
       if (eid !== undefined) {
         hit = true;
         for (const g of geoIdsOf(m, eid)) {
@@ -9949,7 +9982,7 @@ function renderReportDetail(t, nMissing) {
   body.oninput = null; body.onchange = null;
   const comps = t.components.map((c, i) => {
     let present = false;
-    for (const m of models) if (m.expressByGuid.has(c.guid)) { present = true; break; }
+    for (const m of models) if (eidByGuid(m, c.guid) !== undefined) { present = true; break; }
     return `<div class="rep-comp${present ? "" : " miss"}"${present ? ` data-i="${i}"` : ""} title="${present ? tr("comp.present") : tr("comp.absent2")}">
         <span class="rc-name">${esc(c.name || c.guid)}</span><span class="rc-model">${esc(c.model)}</span><span class="rc-st">${present ? "✓" : "—"}</span>
       </div>`;
@@ -9987,7 +10020,7 @@ function renderReportDetail(t, nMissing) {
   body.querySelectorAll(".rep-comp[data-i]").forEach(el => el.addEventListener("click", () => {
     const c = t.components[+el.dataset.i];
     for (const m of models) {
-      const eid = m.expressByGuid.get(c.guid);
+      const eid = eidByGuid(m, c.guid);
       if (eid !== undefined) {
         buildHighlight(geoIdsOf(m, eid).map(g => ({ model: m, eid: g })));
         zoomSelection();
@@ -10006,7 +10039,7 @@ function changeReportStatus(t, newStatus) {
   if ((newStatus || "") === (t.status || "")) return;
   t.status = newStatus || "";
   t._dirty = true;
-  renderReportDetail(t, t.components.filter(c => !models.some(m => m.expressByGuid.get(c.guid) !== undefined)).length);
+  renderReportDetail(t, t.components.filter(c => !models.some(m => eidByGuid(m, c.guid) !== undefined)).length);
   renderReportList();
   updateRepDirtyUI();
   toast(tr("toast.repStatus", { s: t.status || tr("rep.noStatus") }));
@@ -10070,7 +10103,7 @@ function classeOfGuid(guid) {
   if (classeCache.has(guid)) return classeCache.get(guid);
   let val = "";
   for (const m of models) {
-    const eid = m.expressByGuid.get(guid);
+    const eid = eidByGuid(m, guid);
     if (eid !== undefined) { val = readClasse(m, eid); break; }
   }
   classeCache.set(guid, val);
@@ -11053,7 +11086,7 @@ function returnToActiveDetail() {
     const found = [], seen = new Set();
     for (const c of t.components) {
       for (const m of models) {
-        const eid = m.expressByGuid.get(c.guid);
+        const eid = eidByGuid(m, c.guid);
         if (eid !== undefined) {
           for (const g of geoIdsOf(m, eid)) {
             const k = m.uid + ":" + g;
@@ -11063,7 +11096,7 @@ function returnToActiveDetail() {
       }
     }
     if (found.length) buildHighlight(found); else clearHighlight();
-    renderReportDetail(t, t.components.filter(c => !models.some(m => m.expressByGuid.get(c.guid) !== undefined)).length);
+    renderReportDetail(t, t.components.filter(c => !models.some(m => eidByGuid(m, c.guid) !== undefined)).length);
     openDetailPane();
   } else if (activeIdsSpec) {
     // ripristina l'evidenziazione di tutti i non conformi della specifica, camera ferma
