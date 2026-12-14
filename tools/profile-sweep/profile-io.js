@@ -1777,8 +1777,8 @@ export const chainage = (p) => { const r = Math.round(p * 100) / 100, k = Math.f
  * sub: { a, v, c, sa, sv, sc } (sottotitoli di area, parziale, progressivo; s… per le blindature), kinds: { kind: nota }, total, tool,
  * diff, summary, work, unitV, unitS }.
  * I tagli (0.18, layer TRIM_LAYERS solo se ce ne sono): sh.trims (C.profileSheet) = una linea verticale nel profilo dal fondo scavo
- * al terreno o alla linea di progetto; cs.trim (C.clipCross) = la traccia del piano nella sezione sul taglio; sh.plan.trims =
- * [{ a, b }] le tracce in pianta.
+ * al terreno o alla linea di progetto; cs.trims (C.clipCross; prima cs.trim) = le tracce del taglio nella sezione sul taglio (due se
+ * una spezzata la prende dai due lati); sh.plan.trims = [{ a, b, pts? }] le tracce in pianta (pts = la spezzata, 0.24).
  * Ritorna il testo del DXF.
  */
 export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), labels, scale = { h: 1000, v: 100 }, text = { val: 2, head: 2.5, title: 4 }, gap = 40,
@@ -2028,7 +2028,10 @@ export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), l
       const { verts, at } = sh.plan, lo = sh.lo, hi = sh.hi;
       const pos = (p, off) => { const w = at(p); return [w.x - w.ty * off, w.y + w.tx * off]; };        // off > 0 a sinistra guardando avanti
       PM.push({ t: "poly", layer: PL.axis, pts: verts.map((v) => [v.x, v.y, v.b || 0]) });
-      for (const t of sh.plan.trims || []) PM.push({ t: "line", layer: trimLayer("pln"), a: [t.a[0], t.a[1]], b: [t.b[0], t.b[1]] });   // le tracce dei tagli (0.18)
+      for (const t of sh.plan.trims || []) {                                                              // le tracce dei tagli (0.18; spezzate dalla 0.24)
+        if (t.pts && t.pts.length > 2) PM.push({ t: "poly", layer: trimLayer("pln"), pts: t.pts.map((q) => [q[0], q[1]]) });
+        else PM.push({ t: "line", layer: trimLayer("pln"), a: [t.a[0], t.a[1]], b: [t.b[0], t.b[1]] });
+      }
       for (const ring of sh.plan.foot || []) PM.push({ t: "poly", layer: PL.foot, closed: true, pts: ring.map((q) => [q[0], q[1]]) });   // ingombro (C.planFootprint)
       const wk = sh.plan.work;                                                                            // l'opera vista dall'alto (C.planWork)
       if (wk) {
@@ -2152,7 +2155,7 @@ export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), l
     if (cs.cut) M.push({ t: "poly", layer: L.sCut, pts: P(cs.cut) });
     for (const l of cs.surface || []) M.push({ t: "poly", layer: L.sSurf, pts: P(l) });          // a pezzi: nel canale aperto non attraversa l'acqua
     M.push({ t: "line", layer: L.sAxis, a: [X(0), yD], b: [X(0), Y(zTop) + 3 * mm] });
-    if (cs.trim) M.push({ t: "line", layer: trimLayer("sez"), a: [X(cs.trim.u), yD], b: [X(cs.trim.u), Y(zTop) + 3 * mm] });   // la traccia del piano del taglio
+    for (const t of cs.trim ? cs.trims || [cs.trim] : []) M.push({ t: "line", layer: trimLayer("sez"), a: [X(t.u), yD], b: [X(t.u), Y(zTop) + 3 * mm] });   // la traccia del taglio (due se una spezzata prende la sezione dai due lati)
     // piano di riferimento con la quota e il triangolino, come nel profilo
     M.push({ t: "line", layer: L.ref, a: [bx, yD], b: [xR, yD] });
     T(L.ref, bx + hw - 1.5 * mm, yD + 2.5 * mm, text.head, zRef.toFixed(3), { ha: 2 });

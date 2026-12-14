@@ -921,17 +921,21 @@ const I18N = {
     "tb.kBrS": "inizio ponte", "tb.kBrE": "fine ponte", "tb.kJoin": "cambio di sezione", "tb.kWedge": "cuneo", "tb.kFace": "muro di testa", "tb.kDrop": "salto",
     "tb.total": "Totale", "tb.tool": "Computo", "tb.diff": "Scarto %", "tb.summary": "Riepilogo movimenti terra", "tb.work": "Opera", "tb.unitV": "mc",
     "tg.title": "Tagli", "tg.face": "Dalla faccia", "tg.faceT": "Clic su una faccia di un'opera del contesto (parete, testata): il piano verticale per quella faccia",
-    "tg.line": "Riga in pianta", "tg.lineT": "Due clic nella vista (meglio dall'alto, T), con l'aggancio ai vertici del contesto, degli assi e del disegno della pianta",
+    "tg.line": "Polilinea in pianta", "tg.lineT": "Clic in pianta per i vertici della traccia (la vista passa in pianta), con l'aggancio ai vertici e ai lati del contesto e delle opere, agli assi e al disegno della pianta; doppio clic o Invio per finire",
     "tg.num": "A numeri", "tg.numT": "Un taglio ⟂ all'asse dove sta la Sezione ⟂ (o a metà opera), da correggere coi numeri",
     "tg.noCtx": "Per «Dalla faccia» serve un IFC di contesto (pannello Contesto).", "tg.none": "Nessun taglio: l'opera va da capo a capo del tracciato.",
-    "tg.pickFace": "Clic su una faccia del contesto (Esc per uscire).", "tg.pick1": "Primo punto della riga (Esc per uscire).", "tg.pick2": "Secondo punto della riga (Esc per uscire).",
+    "tg.pickFace": "Clic su una faccia del contesto (Esc per uscire).",
+    "tg.pickL": "Clic per i vertici della traccia (aggancio ai vertici e ai lati del contesto e delle opere; Alt: libero) · trascina per spostare la vista · doppio clic o Invio: fine · Backspace: toglie l'ultimo · Esc: annulla",
+    "tg.rayPar": "Un capo della polilinea prosegue quasi parallelo all'asse vicino all'opera: il suo prolungamento la taglierebbe per lungo. Falla uscire dall'opera ai capi (oltre scavo e riporti).",
+    "tg.few": "Servono almeno due punti per la traccia.", "tg.seg": "{n}° punto · lato {m} m", "tg.verts": "{n} vertici",
+    "tg.snV": "vertice del contesto", "tg.snE": "sul lato del contesto", "tg.snVw": "vertice dell'opera", "tg.snEw": "sul lato dell'opera", "tg.snA": "vertice di un asse", "tg.snD": "vertice del disegno della pianta",
     "tg.stop": "Esci", "tg.flat": "Faccia quasi orizzontale: scegline una verticale (parete, testata).", "tg.noFace": "Nessuna faccia del contesto sotto il cursore.",
     "tg.name": "Taglio {n}", "tg.bad": "La traccia non incontra l'asse dell'opera: il taglio non vale.", "tg.par": "quasi parallelo all'asse",
     "tg.ex": "Escludi", "tg.exAuto": "Proposta", "tg.exBefore": "Prima", "tg.exAfter": "Dopo", "tg.exNext": "Fino al successivo",
     "tg.zones": "Tratti esclusi", "tg.zStart": "Dall'inizio", "tg.zEnd": "Fino alla fine", "tg.zMid": "Fra due tagli", "tg.del": "Togli il taglio",
-    "tg.E1": "E 1", "tg.N1": "N 1", "tg.E2": "E 2", "tg.N2": "N 2", "tg.made": "Taglio a {p}",
+    "tg.Ei": "E {i}", "tg.Ni": "N {i}", "tg.made": "Taglio a {p}",
     "tg.open": "{n} tappi non si chiudono (mesh non a tenuta lì): volumi e solidi vicino al taglio indicativi.",
-    "tg.help": "Il piano è sempre verticale, per la traccia scritta qui (due punti E/N, anche obliqua all'asse). Due tagli entro 50 m escludono il tratto fra loro, uno solo il pezzo verso il capo più vicino; si cambia con «Escludi». Sul piano si chiude tutto: opera, magrone, scavo, rinterri, riporto; il tracciato resta intero. Volumi, IFC, .3dm e tavole (sezione sul taglio, profilo interrotto, tabulato, pianta) ne tengono conto. Non entrano nell'annulla.",
+    "tg.help": "Il taglio è sempre verticale, sulla traccia scritta qui: due punti E/N (un piano, anche obliquo all'asse) o una polilinea, prolungata ai capi (un piano per lato: per seguire il contorno di un manufatto). Due tagli entro 50 m escludono il tratto fra loro, uno solo il pezzo verso il capo più vicino; si cambia con «Escludi». Sul taglio si chiude tutto: opera, magrone, scavo, rinterri, riporto; il tracciato resta intero. Volumi, IFC, .3dm e tavole (sezione sul taglio, profilo interrotto, tabulato, pianta) ne tengono conto. Non entrano nell'annulla.",
     "tg.kTrim": "sul taglio", "tg.kIn": "taglio obliquo: opera intera", "tg.kOut": "tratto escluso",
     "tg.alone": "Da solo, a più di 50 m dai capi, non esclude niente: aggiungi l'altro taglio (l'altra parete del manufatto) o scegli Prima / Dopo.",
     "tv.rPts": "Punti dettaglio Terreno", "tv.rZT": "Quote Terreno", "tv.rDp": "Distanze parziali Terreno", "tv.rDs": "Distanze progressive Terreno",
@@ -1226,17 +1230,21 @@ const I18N = {
     "tb.kBrS": "bridge start", "tb.kBrE": "bridge end", "tb.kJoin": "section change", "tb.kWedge": "wedge", "tb.kFace": "headwall", "tb.kDrop": "drop",
     "tb.total": "Total", "tb.tool": "Take-off", "tb.diff": "Deviation %", "tb.summary": "Earthworks summary", "tb.work": "Work", "tb.unitV": "cu m",
     "tg.title": "Trims", "tg.face": "From a face", "tg.faceT": "Click a face of a context object (wall, headwall): the vertical plane through that face",
-    "tg.line": "Line in plan", "tg.lineT": "Two clicks in the view (best from above, T), snapping to the vertices of the context, the axes and the plan drawing",
+    "tg.line": "Polyline in plan", "tg.lineT": "Click in plan for the vertices of the trace (the view switches to plan), snapping to the vertices and edges of the context and of the works, the axes and the plan drawing; double click or Enter to finish",
     "tg.num": "By numbers", "tg.numT": "A trim ⟂ to the axis at the Cross section ⟂ (or halfway), to adjust with the numbers",
     "tg.noCtx": "«From a face» needs a context IFC (Context panel).", "tg.none": "No trims: the work runs from end to end of the alignment.",
-    "tg.pickFace": "Click a face of the context (Esc to leave).", "tg.pick1": "First point of the line (Esc to leave).", "tg.pick2": "Second point of the line (Esc to leave).",
+    "tg.pickFace": "Click a face of the context (Esc to leave).",
+    "tg.pickL": "Click for the vertices of the trace (snaps to the vertices and edges of the context and of the works; Alt: free) · drag to move the view · double click or Enter: finish · Backspace: remove the last · Esc: cancel",
+    "tg.rayPar": "An end of the polyline runs almost parallel to the axis near the work: its extension would cut the work lengthwise. Make the polyline leave the work at its ends (beyond excavation and fill).",
+    "tg.few": "The trace needs at least two points.", "tg.seg": "point {n} · side {m} m", "tg.verts": "{n} vertices",
+    "tg.snV": "context vertex", "tg.snE": "on a context edge", "tg.snVw": "work vertex", "tg.snEw": "on a work edge", "tg.snA": "axis vertex", "tg.snD": "plan drawing vertex",
     "tg.stop": "Leave", "tg.flat": "Almost horizontal face: pick a vertical one (wall, headwall).", "tg.noFace": "No context face under the cursor.",
     "tg.name": "Trim {n}", "tg.bad": "The trace does not meet the work's axis: the trim does not apply.", "tg.par": "almost parallel to the axis",
     "tg.ex": "Exclude", "tg.exAuto": "Proposed", "tg.exBefore": "Before", "tg.exAfter": "After", "tg.exNext": "Up to the next",
     "tg.zones": "Excluded stretches", "tg.zStart": "From the start", "tg.zEnd": "To the end", "tg.zMid": "Between two trims", "tg.del": "Remove the trim",
-    "tg.E1": "E 1", "tg.N1": "N 1", "tg.E2": "E 2", "tg.N2": "N 2", "tg.made": "Trim at {p}",
+    "tg.Ei": "E {i}", "tg.Ni": "N {i}", "tg.made": "Trim at {p}",
     "tg.open": "{n} caps do not close (mesh not watertight there): volumes and solids near the trim are approximate.",
-    "tg.help": "The plane is always vertical, through the trace written here (two E/N points, also oblique to the axis). Two trims within 50 m exclude the stretch between them, a single one the piece towards the nearer end; change it with «Exclude». Everything closes on the plane: work, blinding, excavation, backfill, fill; the alignment stays whole. Volumes, IFC, .3dm and drawings (section on the trim, interrupted profile, earthworks table, plan) take it into account. Not part of undo.",
+    "tg.help": "The trim is always vertical, on the trace written here: two E/N points (a plane, also oblique to the axis) or a polyline, extended at its ends (one plane per side: to follow the outline of a structure). Two trims within 50 m exclude the stretch between them, a single one the piece towards the nearer end; change it with «Exclude». Everything closes on the trim: work, blinding, excavation, backfill, fill; the alignment stays whole. Volumes, IFC, .3dm and drawings (section on the trim, interrupted profile, earthworks table, plan) take it into account. Not part of undo.",
     "tg.kTrim": "on the trim", "tg.kIn": "oblique trim: whole work", "tg.kOut": "excluded stretch",
     "tg.alone": "On its own, more than 50 m from the ends, it excludes nothing: add the other trim (the structure's other wall) or choose Before / After.",
     "tv.rPts": "Ground detail points", "tv.rZT": "Ground levels", "tv.rDp": "Partial distances, ground", "tv.rDs": "Chainages, ground",
@@ -1274,12 +1282,12 @@ const I18N = {
    ========================================================================= */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import * as C from "./profile-core.js?v=0.23.2";
-import * as IO from "./profile-io.js?v=0.23.2";
+import * as C from "./profile-core.js?v=0.24.0";
+import * as IO from "./profile-io.js?v=0.24.0";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 import * as RB from "../common/revit-bridge.js?v=1.6.0";
 
-const TOOL_VERSION = "0.23.2";
+const TOOL_VERSION = "0.24.0";
 /* il triangolatore dei tappi dei tagli (0.18): earcut di three.js, passato al motore (che resta senza import) */
 const TRI = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(([x, y]) => new THREE.Vector2(x, y)), h.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y))));
 const $ = (id) => document.getElementById(id);
@@ -1574,7 +1582,7 @@ function rebuildDitch() {
   const z3 = TIN ? TIN.z : () => NaN, O = originOf(D.axis);
   const spec = { stype: W.stype, P: W[W.stype], rows: (W.secs || []).map((r) => ({ id: r.id, p0: secP0(r), p1: secP1(r), stype: r.stype, P: r[r.stype], j0: r.j0, j1: r.j1 })) };
   const bridges = (W.bridges || []).map((b) => ({ id: b.id, p0: secP0(b), p1: secP1(b) }));
-  const trims = (W.trims || []).map((t) => ({ id: t.id, a: t.a, b: t.b, ex: t.ex || "auto" }));       // tagli (0.18): mesh chiuse sul piano (tappi da earcut)
+  const trims = (W.trims || []).map((t) => ({ id: t.id, a: t.a, b: t.b, pts: t.pts, ex: t.ex || "auto" }));       // tagli (0.18; pts = polilinea, 0.24): mesh chiuse sul piano (tappi da earcut)
   const sw = C.workSweep(D.axis, D.prof, W.anchors, spec, z3, { O, cuts: W.cuts, partWalls: W.pipe.partWalls, bridges, trims, tri: TRI, minStep: S.fast ? FAST_STEP : 0 });
   D.parts = sw.parts; D.drops = sw.drops; D.runs = sw.runs; D.joins = sw.joins; D.specAt = sw.specAt; D.O = O; D.trims = sw.trims; D.excluded = sw.excluded;
   // tratti fuori terra (0.15): il fondo della struttura sopra il terreno sull'asse; i candidati che toccano un ponte no
@@ -2376,11 +2384,18 @@ function buildScene() {
     if (shown(K + ":axis")) for (const t of w.trims || []) {
       const a = ((d.trims && d.trims.at) || []).find((x) => x.id === t.id), ok = !!(a && a.ok);
       const z = ok ? C.zAt(d.prof, d.map.toQ(a.p), 1) : NaN, zc = Number.isFinite(z) ? Zs(z) : zBase, hh = Math.max(2, 2.5 * S.view.ex);
-      const ax = t.a[0] - G.O.x, ay = t.a[1] - G.O.y, bx = t.b[0] - G.O.x, by = t.b[1] - G.O.y, z0 = zc - hh, z1 = zc + hh;
-      const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([ax, ay, z0, bx, by, z0, bx, by, z1, ax, ay, z0, bx, by, z1, ax, ay, z1], 3));
+      // la traccia: un rettangolo per lato (la polilinea della 0.24 fa una parete piegata), il contorno e le verticali sugli spigoli
+      const tp = C.trimTrace(t).map(([x, y]) => [x - G.O.x, y - G.O.y]), z0 = zc - hh, z1 = zc + hh, fp = [], ol = [];
+      for (let i = 1; i < tp.length; i++) { const [ax, ay] = tp[i - 1], [bx, by] = tp[i]; fp.push(ax, ay, z0, bx, by, z0, bx, by, z1, ax, ay, z0, bx, by, z1, ax, ay, z1); }
+      if (!fp.length) continue;
+      const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(fp, 3));
       const o = tag(new THREE.Mesh(g, ok ? mats.trim : mats.trimBadM), K + ":axis");
       o.userData.noFrame = true; G.group.add(o);
-      tag(line([ax, ay, z0, bx, by, z0, bx, by, z1, ax, ay, z1, ax, ay, z0], ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
+      for (const [x, y] of tp) ol.push(x, y, z0);
+      for (const [x, y] of tp.slice().reverse()) ol.push(x, y, z1);
+      ol.push(tp[0][0], tp[0][1], z0);
+      tag(line(ol, ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
+      for (const [x, y] of tp.slice(1, -1)) tag(line([x, y, z0, x, y, z1], ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
     }
     // terreno del profilo, riportato sulla pianta
     if (d.ground && shown(K + ":prof")) {
@@ -4376,7 +4391,7 @@ function plHint(text) {
   rows.forEach((r, k) => { octx.strokeStyle = c.halo; octx.strokeText(r, A.L + 8, A.T + 6 + 15 * k); octx.fillStyle = c.muted; octx.fillText(r, A.L + 8, A.T + 6 + 15 * k); });
 }
 function plDraw() {
-  const on = PE.draw || (PE.on && plCan());
+  const on = PE.draw || (PE.on && plCan()) || TRM.mode === "line";
   const dpr = Math.min(devicePixelRatio || 1, 2), W2 = Math.round(innerWidth * dpr), H2 = Math.round(innerHeight * dpr);
   if (!on) { if (PE.shown) { octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ovl.width, ovl.height); PE.shown = false; } return; }
   PE.shown = true;
@@ -4384,6 +4399,7 @@ function plDraw() {
   octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   octx.clearRect(0, 0, innerWidth, innerHeight);
   const c = plColors();
+  if (TRM.mode === "line") return trimDraft(c);            // la traccia di un taglio a polilinea (0.24)
   if (PE.draw) return plDrawDraft(c);
   // la pianta del DWG sotto quella modificata, tratteggiata
   const da = W.plan.edit ? dwgAxis() : null, segs = [];
@@ -4964,32 +4980,50 @@ function renderBridge() {
    per cambiare); sul piano si chiude tutto, il tracciato resta intero. Come i
    ponti, fuori dall'annulla.
    ========================================================================= */
-const TRM = { mode: null, a: null, dot: null };          // presa in corso: "face" | "line" (a = primo punto della riga)
+/* 0.24 (richiesta dell'utente 2026-12-14: «in pianta devo poter disegnare una polilinea per fare il cut, inoltre deve prendermi
+   anche gli snap degli ifc di contesto/sweep»): la riga in pianta è una polilinea, disegnata come «Disegna un'opera» (in pianta
+   ortografica; clic per i vertici, trascinare = spostare la vista, doppio clic o Invio finisce, Backspace toglie l'ultimo, Esc
+   annulla; Alt: punto libero) con l'aggancio ai vertici e ai lati vivi delle mesh accese del contesto e delle opere, agli assi e
+   al disegno della pianta. Il taglio segue la spezzata (un piano verticale per lato, prolungata ai capi). */
+const TRM = { mode: null, pts: [], cur: null, snap: null, press: null, back: false, ev: null, raf: 0 };   // presa in corso: "face" | "line"
 const TRIM_EX = { auto: () => tr("tg.exAuto"), before: () => tr("tg.exBefore"), after: () => tr("tg.exAfter"), next: () => tr("tg.exNext") };
 /* i tagli validi di un'opera (incontrano l'asse, non quasi paralleli) */
 function trimsOk(w, d) {
   return (w.trims || []).filter((t) => { const a = ((d.trims && d.trims.at) || []).find((x) => x.id === t.id); return a && a.ok; });
 }
 function trimStop() {
-  TRM.mode = null; TRM.a = null;
-  if (TRM.dot) { G.group.remove(TRM.dot); TRM.dot.geometry.dispose(); TRM.dot = null; }
+  const back = TRM.mode === "line" && TRM.back;
+  TRM.mode = null; TRM.pts = []; TRM.cur = null; TRM.snap = null; TRM.press = null; TRM.back = false;
   canvas.style.cursor = "";
+  if (back && S.plan) setPlan(false);                      // si torna alla vista 3D se si era lì
 }
 function trimStart(mode) {
   if (!W || !D.axis) return;
   trimStop();
+  if (PE.on) peSet(false);
+  if (ED.on) edSet(false);
+  if (PE.draw) plDrawCancel();
   TRM.mode = mode;
+  if (mode === "line") { TRM.back = !S.plan; setPlan(true); }   // in pianta ortografica, con lo stesso centro e la stessa scala
   canvas.style.cursor = "crosshair";
-  toast(mode === "face" ? tr("tg.pickFace") : tr("tg.pick1"));
+  toast(mode === "face" ? tr("tg.pickFace") : tr("tg.pickL"));
   renderTrim();
 }
-/* un taglio nuovo dalla sua traccia (E/N, al mm), proposta automatica di cosa escludere */
-function trimAdd(a, b) {
-  const r = (v) => Math.round(v * 1000) / 1000, id = S.seq++;
-  W.trims = [...(W.trims || []), { id, a: [r(a[0]), r(a[1])], b: [r(b[0]), r(b[1])], ex: "auto" }];
+/* un taglio nuovo dalla sua traccia (punti E/N, al mm; tre o più = polilinea), proposta automatica di cosa escludere */
+function trimAdd(pts) {
+  const r = (v) => Math.round(v * 1000) / 1000, q = pts.map((p) => [r(p[0]), r(p[1])]), id = S.seq++;
+  const t = { id, a: q[0], b: q[q.length - 1], ex: "auto" };
+  if (q.length > 2) t.pts = q;
+  W.trims = [...(W.trims || []), t];
   trimStop();
   sectionLaterFn()(false);
   setTimeout(() => { const t = D.trims.at.find((x) => x.id === id); toast(t && t.ok ? tr("tg.made", { p: prog(t.p, 2) }) : tr("tg.bad"), !(t && t.ok)); }, 60);
+}
+function trimFinish() {
+  const pts = TRM.pts.map((q) => [q.x, q.y]);
+  if (pts.length < 2) { toast(tr("tg.few"), true); return; }
+  trimAdd(pts);
+  renderTrim();
 }
 const trimRay = (e) => {
   const r = canvas.getBoundingClientRect();
@@ -5005,54 +5039,157 @@ function trimFace(e) {
   const n = hit.face.normal, h = Math.hypot(n.x, n.y);
   if (h < 0.3 * Math.hypot(n.x, n.y, n.z * S.view.ex)) { toast(tr("tg.flat"), true); return; }
   const dx = -n.y / h, dy = n.x / h, E = hit.point.x + G.O.x, N = hit.point.y + G.O.y;
-  trimAdd([E - 6 * dx, N - 6 * dy], [E + 6 * dx, N + 6 * dy]);
+  trimAdd([[E - 6 * dx, N - 6 * dy], [E + 6 * dx, N + 6 * dy]]);
 }
-/* E/N del punto sotto il cursore (la superficie colpita o il piano delle piante), agganciato entro 14 px ai vertici del triangolo
-   colpito (il contesto), ai vertici degli assi delle opere e del disegno della pianta dell'opera attiva */
-function trimPoint(e) {
-  const r = trimRay(e), hit = orbRay.intersectObjects(orbTargets(), false)[0] || null;
-  let P = hit ? hit.point.clone() : null;
-  if (!P) {
-    const dz = orbRay.ray.direction.z;
-    if (Math.abs(dz) < 1e-9) return null;
-    const t = (G.zBase - orbRay.ray.origin.z) / dz;
-    if (!(t > 0)) return null;
-    P = orbRay.ray.at(t, new THREE.Vector3());
+/* --- aggancio della polilinea (0.24): le mesh del motore dietro gli oggetti accesi della scena (userData.src), indicizzate la
+   prima volta che servono (per mesh: vertici uniti al mm, lati vivi = bordi o fra facce a più di 20°, quelli verticali no, in una
+   griglia di 1 m in pianta); la mesh nuova dopo un ricalcolo è un'altra chiave, l'indice vecchio se ne va da sé --- */
+const SNAP_IX = new WeakMap();
+function snapIndex(m) {
+  let ix = SNAP_IX.get(m);
+  if (ix) return ix;
+  const P = m.positions, I = m.index, n = P.length / 3, keyOf = new Map(), V = [], wid = new Int32Array(n);
+  for (let v = 0; v < n; v++) {
+    const k = Math.round(P[3 * v] * 1000) + "," + Math.round(P[3 * v + 1] * 1000) + "," + Math.round(P[3 * v + 2] * 1000);
+    let w = keyOf.get(k);
+    if (w === undefined) { w = V.length / 3; keyOf.set(k, w); V.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); }
+    wid[v] = w;
   }
-  const cand = [];
-  if (hit && hit.face && hit.object.geometry) { const pa = hit.object.geometry.getAttribute("position"); for (const i of [hit.face.a, hit.face.b, hit.face.c]) cand.push(new THREE.Vector3().fromBufferAttribute(pa, i)); }
-  for (const w of S.works) { const d = derivedOf(w); if (d.axis) for (const v of C.axisVertices(d.axis)) cand.push(new THREE.Vector3(v.x - G.O.x, v.y - G.O.y, G.zBase)); }
-  if (W && W.plan && W.plan.polys) for (const pl of W.plan.polys) for (const v of pl.pts) cand.push(new THREE.Vector3(v.x - G.O.x, v.y - G.O.y, G.zBase));
-  let best = null, bd = 14;
-  const v = new THREE.Vector3();
-  for (const c of cand) {
-    v.copy(c).project(cam());
-    if (v.z > 1) continue;
-    const d = Math.hypot((v.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - v.y) / 2 * r.height - (e.clientY - r.top));
-    if (d < bd) { bd = d; best = c; }
+  const nv = V.length / 3, em = new Map(), E = [];
+  for (let k = 0; k < I.length; k += 3) {
+    const a = wid[I[k]], b = wid[I[k + 1]], c = wid[I[k + 2]];
+    if (a === b || b === c || c === a) continue;
+    const ux = V[3 * b] - V[3 * a], uy = V[3 * b + 1] - V[3 * a + 1], uz = V[3 * b + 2] - V[3 * a + 2], vx = V[3 * c] - V[3 * a], vy = V[3 * c + 1] - V[3 * a + 1], vz = V[3 * c + 2] - V[3 * a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      const key = p < q ? p * nv + q : q * nv + p, e = em.get(key);
+      if (!e) em.set(key, { p, q, nx, ny, nz, c: 1, sharp: false });
+      else { e.c++; if (e.nx * nx + e.ny * ny + e.nz * nz < 0.94) e.sharp = true; }
+    }
   }
-  if (best) P = best;
-  return { e: P.x + G.O.x, n: P.y + G.O.y, x: P.x, y: P.y, z: P.z };
+  for (const e of em.values()) if ((e.c !== 2 || e.sharp) && Math.hypot(V[3 * e.q] - V[3 * e.p], V[3 * e.q + 1] - V[3 * e.p + 1]) > 1e-3) E.push(e.p, e.q);
+  const grid = new Map(), long = [], put = (x, y, kind, i) => { const k = x + "," + y; let c = grid.get(k); if (!c) grid.set(k, (c = { v: [], e: [] })); c[kind].push(i); };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let w = 0; w < nv; w++) {
+    const x = V[3 * w], y = V[3 * w + 1];
+    put(Math.floor(x), Math.floor(y), "v", w);
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  for (let i = 0; i < E.length; i += 2) {
+    const ax = V[3 * E[i]], ay = V[3 * E[i] + 1], bx = V[3 * E[i + 1]], by = V[3 * E[i + 1] + 1];
+    const cx0 = Math.floor(Math.min(ax, bx)), cx1 = Math.floor(Math.max(ax, bx)), cy0 = Math.floor(Math.min(ay, by)), cy1 = Math.floor(Math.max(ay, by));
+    if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 64) { long.push(i); continue; }
+    for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) put(cx, cy, "e", i);
+  }
+  ix = { V, E, grid, long, x0, y0, x1, y1 };
+  SNAP_IX.set(m, ix);
+  return ix;
+}
+const SNAP_TXT = { ctxV: () => tr("tg.snV"), ctxE: () => tr("tg.snE"), workV: () => tr("tg.snVw"), workE: () => tr("tg.snEw"), axis: () => tr("tg.snA"), plan: () => tr("tg.snD") };
+/* il punto agganciato sotto il cursore: { x, y (E/N veri), z (quota di scena), kind (SNAP_TXT), edge } o null. Prima i vertici
+   (entro 10 px: contesto, opere, assi, disegno della pianta), poi i lati vivi del contesto e delle opere (entro 7 px) */
+function trimSnap(e, c) {
+  const r = canvas.getBoundingClientRect(), cx = e.clientX, cy = e.clientY;
+  let wpp;
+  if (S.plan) wpp = (camP.right - camP.left) / camP.zoom / r.width;
+  else wpp = 2 * camera.position.distanceTo(new THREE.Vector3(c.x - G.O.x, c.y - G.O.y, c.z)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / r.height;
+  let bv = null, be = null;
+  const tryV = (x, y, z, kind) => { const s = plScr(x, y, z); if (!s) return; const d = Math.hypot(s[0] - cx, s[1] - cy); if (d <= 10 && (!bv || d < bv.d)) bv = { x, y, z, d, kind }; };
+  const R = 10 * wpp;
+  if (R <= 25) for (const o of G.group.children) {                      // da lontano (più di 2,5 m/px) solo assi e pianta
+    const k = o.userData.key || "", src = o.userData.src;
+    if (!o.isMesh || !o.visible || !src || !src.m || !src.m.index || !(k.startsWith("ctx:") || /^w\d+:t/.test(k))) continue;
+    const ctx = k.startsWith("ctx:"), ix = snapIndex(src.m), ox = src.ox + G.O.x, oy = src.oy + G.O.y, lx = c.x - ox, ly = c.y - oy, V = ix.V;
+    if (lx < ix.x0 - R || lx > ix.x1 + R || ly < ix.y0 - R || ly > ix.y1 + R) continue;
+    const seen = new Set(), edges = [...ix.long];
+    for (let gx = Math.floor(lx - R); gx <= Math.floor(lx + R); gx++) for (let gy = Math.floor(ly - R); gy <= Math.floor(ly + R); gy++) {
+      const cell = ix.grid.get(gx + "," + gy);
+      if (!cell) continue;
+      for (const w of cell.v) tryV(V[3 * w] + ox, V[3 * w + 1] + oy, Zs(V[3 * w + 2]), ctx ? "ctxV" : "workV");
+      for (const i of cell.e) if (!seen.has(i)) { seen.add(i); edges.push(i); }
+    }
+    if (bv) continue;
+    for (const i of edges) {
+      const a = ix.E[i], b = ix.E[i + 1], ax = V[3 * a] + ox, ay = V[3 * a + 1] + oy, bx = V[3 * b] + ox, by = V[3 * b + 1] + oy, az = Zs(V[3 * a + 2]), bz = Zs(V[3 * b + 2]);
+      const sa = plScr(ax, ay, az), sb = plScr(bx, by, bz);
+      if (!sa || !sb) continue;
+      const dx = sb[0] - sa[0], dy = sb[1] - sa[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((cx - sa[0]) * dx + (cy - sa[1]) * dy) / L2)) : 0;
+      const d = Math.hypot(cx - sa[0] - t * dx, cy - sa[1] - t * dy);
+      if (d <= 7 && (!be || d < be.d)) be = { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, z: az + (bz - az) * t, d, kind: ctx ? "ctxE" : "workE", edge: true };
+    }
+  }
+  for (const w of S.works) if (shown("w" + w.id)) { const d = derivedOf(w); if (d.axis) for (const v of C.axisVertices(d.axis)) tryV(v.x, v.y, plZat(d, v.s), "axis"); }
+  if (W && W.plan && W.plan.polys) for (const pl of W.plan.polys) for (const v of pl.pts) tryV(v.x, v.y, plZ(), "plan");
+  return bv || be;
+}
+/* sotto il cursore: il punto agganciato o quello libero (in pianta il piano delle piante, in 3D la superficie colpita) */
+function trimHover(e) {
+  let c = null;
+  if (S.plan) { const q = plWorld(e.clientX, e.clientY); if (q) c = { ...q, z: plZ() }; }
+  else { const P = cursorPoint(e); if (P) c = { x: P.x + G.O.x, y: P.y + G.O.y, z: P.z }; }
+  if (!c) { TRM.cur = TRM.snap = null; return; }
+  const sn = e.altKey ? null : trimSnap(e, c);
+  TRM.snap = sn;
+  TRM.cur = sn ? { x: sn.x, y: sn.y, z: sn.z } : c;
 }
 window.addEventListener("pointerdown", (e) => {
   if (!TRM.mode || e.target !== canvas || e.button !== 0) return;
+  if (TRM.mode === "line") { TRM.press = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }   // clic = vertice; trascinare = spostare la vista
   e.stopPropagation(); e.preventDefault();
-  if (TRM.mode === "face") { trimFace(e); return; }
-  const q = trimPoint(e);
-  if (!q) return;
-  if (!TRM.a) {
-    TRM.a = q;
-    TRM.dot = new THREE.Mesh(new THREE.SphereGeometry(markScale(new THREE.Vector3(q.x, q.y, q.z)), 12, 8), mats.trimLine ? new THREE.MeshBasicMaterial({ color: mats.trimLine.color }) : mats.mark);
-    TRM.dot.position.set(q.x, q.y, q.z); TRM.dot.userData.noFrame = true;
-    G.group.add(TRM.dot);
-    toast(tr("tg.pick2"));
-    renderTrim();
-    return;
-  }
-  if (Math.hypot(q.e - TRM.a.e, q.n - TRM.a.n) < 0.05) return;
-  trimAdd([TRM.a.e, TRM.a.n], [q.e, q.n]);
+  trimFace(e);
 }, true);
-window.addEventListener("keydown", (e) => { if (TRM.mode && e.key === "Escape") { e.stopPropagation(); trimStop(); renderTrim(); } }, true);
+window.addEventListener("pointermove", (e) => {
+  if (TRM.mode !== "line" || e.target !== canvas) return;
+  TRM.ev = e;
+  if (!TRM.raf) TRM.raf = requestAnimationFrame(() => { TRM.raf = 0; if (TRM.mode === "line" && TRM.ev) trimHover(TRM.ev); });
+}, true);
+window.addEventListener("pointerup", (e) => {
+  if (TRM.mode !== "line" || !TRM.press) return;
+  const pr = TRM.press;
+  TRM.press = null;
+  if (pr.id !== e.pointerId || Math.hypot(e.clientX - pr.x, e.clientY - pr.y) >= 4) return;
+  trimHover(e);
+  const q = TRM.cur, last = TRM.pts[TRM.pts.length - 1];
+  if (!q || (last && Math.hypot(last.x - q.x, last.y - q.y) < 0.01)) return;   // il secondo clic del doppio clic
+  TRM.pts.push({ x: q.x, y: q.y, z: q.z });
+}, true);
+window.addEventListener("dblclick", (e) => { if (TRM.mode !== "line" || e.target !== canvas) return; e.stopPropagation(); e.preventDefault(); trimFinish(); }, true);
+window.addEventListener("keydown", (e) => {
+  if (!TRM.mode) return;
+  if (e.key === "Escape") { e.stopPropagation(); trimStop(); renderTrim(); return; }
+  const tag = (e.target && e.target.tagName) || "";
+  if (TRM.mode !== "line" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); trimFinish(); }
+  else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); e.stopPropagation(); TRM.pts.pop(); }
+}, true);
+/* la polilinea in corso nella sovrimpressione: lati, elastico fino al puntatore, vertici, aggancio, numeri */
+function trimDraft(c) {
+  const col = mats.trimLine ? "#" + mats.trimLine.color.getHexString() : c.design;
+  const P = TRM.pts, sc = P.map((q) => plScr(q.x, q.y, q.z)), cur = TRM.cur, cs = cur ? plScr(cur.x, cur.y, cur.z) : null, last = sc[sc.length - 1];
+  octx.strokeStyle = col; octx.lineWidth = 2; octx.beginPath();
+  let pen = false;
+  for (const s of sc) { if (!s) { pen = false; continue; } if (pen) octx.lineTo(s[0], s[1]); else octx.moveTo(s[0], s[1]); pen = true; }
+  octx.stroke();
+  if (cs && last) { octx.save(); octx.setLineDash([4, 4]); octx.beginPath(); octx.moveTo(last[0], last[1]); octx.lineTo(cs[0], cs[1]); octx.stroke(); octx.restore(); }
+  octx.lineWidth = 1.5;
+  for (const s of sc) if (s) { octx.beginPath(); octx.rect(s[0] - 4, s[1] - 4, 8, 8); octx.fillStyle = c.halo; octx.fill(); octx.strokeStyle = col; octx.stroke(); }
+  // il segno dell'aggancio: quadrato sul vertice, clessidra sul lato, cerchio su assi e pianta
+  if (TRM.snap && cs) {
+    const [x, y] = cs, k = TRM.snap.kind;
+    octx.strokeStyle = c.blue; octx.lineWidth = 2; octx.beginPath();
+    if (k === "ctxV" || k === "workV") octx.rect(x - 6, y - 6, 12, 12);
+    else if (TRM.snap.edge) { octx.moveTo(x - 6, y - 6); octx.lineTo(x + 6, y - 6); octx.lineTo(x - 6, y + 6); octx.lineTo(x + 6, y + 6); octx.closePath(); }
+    else octx.arc(x, y, 7, 0, 2 * Math.PI);
+    octx.stroke();
+  }
+  plHint(tr("tg.pickL"));
+  if (!cs) return;
+  const lines = ["E " + nf(cur.x, 3) + " · N " + nf(cur.y, 3)];
+  if (P.length) { const lp = P[P.length - 1]; lines.push(tr("tg.seg", { n: P.length + 1, m: nf(Math.hypot(cur.x - lp.x, cur.y - lp.y), 2) })); }
+  if (TRM.snap) lines.push(SNAP_TXT[TRM.snap.kind]());
+  plBox(cs[0], cs[1], lines, sc.filter(Boolean), [], "trim");
+}
 
 /* pannello dei tagli dell'opera attiva: presa, elenco con la traccia a numeri, cosa escludere, i tratti esclusi */
 function renderTrim() {
@@ -5062,7 +5199,7 @@ function renderTrim() {
   const sorted = list.slice().sort((a, b) => ((at(a.id) || {}).p ?? 1e12) - ((at(b.id) || {}).p ?? 1e12));
   const num = (id, label, v) => `<label for="${id}">${esc(label)}<span class="numbox"><input type="number" id="${id}" step="any" value="${v}"><span>m</span></span></label>`;
   let h = "";
-  if (TRM.mode) h += `<p class="note">${esc(TRM.mode === "face" ? tr("tg.pickFace") : TRM.a ? tr("tg.pick2") : tr("tg.pick1"))} <button class="btn-sm" id="tgStop">${esc(tr("tg.stop"))}</button></p>`;
+  if (TRM.mode) h += `<p class="note">${esc(TRM.mode === "face" ? tr("tg.pickFace") : tr("tg.pickL"))} <button class="btn-sm" id="tgStop">${esc(tr("tg.stop"))}</button></p>`;
   h += `<div class="btns"><button class="btn-sm" id="tgFace"${S.ctx.length ? "" : " disabled"} title="${esc(tr("tg.faceT"))}">${esc(tr("tg.face"))}</button>`
     + `<button class="btn-sm" id="tgLine" title="${esc(tr("tg.lineT"))}">${esc(tr("tg.line"))}</button><button class="btn-sm" id="tgNum" title="${esc(tr("tg.numT"))}">${esc(tr("tg.num"))}</button></div>`;
   if (!S.ctx.length) h += `<p class="help">${esc(tr("tg.noCtx"))}</p>`;
@@ -5074,11 +5211,14 @@ function renderTrim() {
   }
   sorted.forEach((t, i) => {
     const a = at(t.id), id = t.id;
-    const state = !a ? "" : !a.ok ? (Number.isFinite(a.p) ? tr("tg.par") : tr("tg.bad")) : `${prog(a.p, 2)} · ${nf(Math.asin(Math.min(1, a.sin)) * 180 / Math.PI, 1)}°`;
-    const alone = a && a.ok && a.alone ? `<p class="note">${esc(tr("tg.alone"))}</p>` : "";
+    const pts = C.trimTrace(t), poly = pts.length > 2;
+    const state = (!a ? "" : !a.ok ? (Number.isFinite(a.p) ? tr("tg.par") : tr("tg.bad")) : `${prog(a.p, 2)} · ${nf(Math.asin(Math.min(1, a.sin)) * 180 / Math.PI, 1)}°`)
+      + (poly ? " · " + tr("tg.verts", { n: pts.length }) : "");
+    const alone = (a && a.ok && a.alone ? `<p class="note">${esc(tr("tg.alone"))}</p>` : "") + (a && a.ok && a.rayPar ? `<p class="note">${esc(tr("tg.rayPar"))}</p>` : "");
     h += `<div class="brrow" data-tg="${id}"><div class="file"><span class="fn">${esc(tr("tg.name", { n: i + 1 }))}</span><span class="fm">${esc(state)}</span>`
       + `<button class="btn-sm" data-tgshow="${id}"${a && a.ok ? "" : " disabled"}>${esc(tr("br.show"))}</button><button class="btn-sm" data-tgdel="${id}" title="${esc(tr("tg.del"))}">×</button></div>`;
-    h += `<div class="pgrid">${num(`tg_a0_${id}`, tr("tg.E1"), t.a[0])}${num(`tg_a1_${id}`, tr("tg.N1"), t.a[1])}${num(`tg_b0_${id}`, tr("tg.E2"), t.b[0])}${num(`tg_b1_${id}`, tr("tg.N2"), t.b[1])}</div>`;
+    // i vertici della traccia a numeri (due per la riga, tutti per la polilinea, 0.24)
+    h += `<div class="pgrid">${(poly ? t.pts : [t.a, t.b]).map((q, j) => num(`tg_${j}_0_${id}`, tr("tg.Ei", { i: j + 1 }), q[0]) + num(`tg_${j}_1_${id}`, tr("tg.Ni", { i: j + 1 }), q[1])).join("")}</div>`;
     h += alone;
     h += `<div class="row"><span class="lbl">${esc(tr("tg.ex"))}</span><div class="chips">${Object.entries(TRIM_EX).map(([x, f]) => `<button class="chip${(t.ex || "auto") === x ? " on" : ""}" data-tgex="${id}:${x}">${esc(f())}</button>`).join("")}</div></div>`;
     h += `</div>`;
@@ -5093,7 +5233,7 @@ function renderTrim() {
   $("tgLine").addEventListener("click", () => trimStart("line"));
   $("tgNum").addEventListener("click", () => {                 // ⟂ all'asse dove sta la Sezione ⟂, o a metà opera
     const p = CUT.mode === "x" && Number.isFinite(CUT.p) ? CUT.p : L / 2, w = C.planAt(D.axis, p);
-    trimAdd([w.x + 6 * w.ty, w.y - 6 * w.tx], [w.x - 6 * w.ty, w.y + 6 * w.tx]);
+    trimAdd([[w.x + 6 * w.ty, w.y - 6 * w.tx], [w.x - 6 * w.ty, w.y + 6 * w.tx]]);
   });
   B.querySelectorAll("[data-tgshow]").forEach((el) => el.addEventListener("click", () => { const a = at(+el.dataset.tgshow); if (a && a.ok) { pvShow(a.p - 25, a.p + 25); zoomAt(a.p); } }));
   B.querySelectorAll("[data-tgdel]").forEach((el) => el.addEventListener("click", () => { W.trims = (W.trims || []).filter((r) => r.id !== +el.dataset.tgdel); later(false); }));
@@ -5103,14 +5243,18 @@ function renderTrim() {
     r.ex = x;
     later(false);
   }));
-  for (const t of list) for (const [k, i, j] of [["a0", "a", 0], ["a1", "a", 1], ["b0", "b", 0], ["b1", "b", 1]]) {
-    const el = $(`tg_${k}_${t.id}`);
-    if (el) el.addEventListener("change", (e) => {
-      const v = Number(e.target.value);
-      if (e.target.value === "" || !Number.isFinite(v)) { renderTrim(); return; }
-      t[i] = t[i].slice(); t[i][j] = v;
-      later(false);
-    });
+  for (const t of list) {
+    const poly = C.trimTrace(t).length > 2, n = poly ? t.pts.length : 2;
+    for (let j = 0; j < n; j++) for (const k of [0, 1]) {
+      const el = $(`tg_${j}_${k}_${t.id}`);
+      if (el) el.addEventListener("change", (e) => {
+        const v = Number(e.target.value);
+        if (e.target.value === "" || !Number.isFinite(v)) { renderTrim(); return; }
+        if (poly) { t.pts = t.pts.map((q) => q.slice()); t.pts[j][k] = v; t.a = t.pts[0]; t.b = t.pts[t.pts.length - 1]; }
+        else { const f = j ? "b" : "a"; t[f] = t[f].slice(); t[f][k] = v; }
+        later(false);
+      });
+    }
   }
 }
 
@@ -5899,7 +6043,7 @@ function exportSheets() {
       if (!T.env) delete ps.envelope;
       return { name: w.name, ...ps, sections, earth,
         plan: T.plan ? { verts: C.axisVertices(d.axis), at: (p) => C.planAt(d.axis, p), foot: d.specAt ? C.planFootprint(args) : [],
-          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b })) } : null };
+          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b, pts: C.trimTrace(t) })) } : null };
     });
   if (!sheets.length) return;
   const cross = { rows: { zT: tr("sc.rZT"), zP: tr("sc.rZP"), dp: tr("sc.rDp"), da: tr("sc.rDa") },
@@ -6884,7 +7028,7 @@ function rvSweep(w, minStep) {
   const L = d.axis.length, p0 = (r) => (r.fromStart ? 0 : r.p0), p1 = (r) => (r.toEnd ? L : r.p1), O = originOf(d.axis);
   const spec = { stype: w.stype, P: w[w.stype], rows: (w.secs || []).map((r) => ({ id: r.id, p0: p0(r), p1: p1(r), stype: r.stype, P: r[r.stype], j0: r.j0, j1: r.j1 })) };
   const bridges = (w.bridges || []).map((b) => ({ id: b.id, p0: p0(b), p1: p1(b) }));
-  const trims = (w.trims || []).map((t) => ({ id: t.id, a: t.a, b: t.b, ex: t.ex || "auto" }));
+  const trims = (w.trims || []).map((t) => ({ id: t.id, a: t.a, b: t.b, pts: t.pts, ex: t.ex || "auto" }));
   const sw = C.workSweep(d.axis, d.prof, w.anchors, spec, TIN ? TIN.z : () => NaN, { O, cuts: w.cuts, partWalls: w.pipe.partWalls, bridges, trims, tri: TRI, minStep });
   return { O, parts: sw.parts };
 }
@@ -7056,7 +7200,7 @@ document.querySelectorAll(".langsw button").forEach((b) => b.addEventListener("c
   openSheet();
 })();
 /* aggancio per le prove dal browser: stato e funzioni, niente dati in rete */
-window.__ps = { C, IO, get S() { return S; }, get W() { return W; }, get REVIT() { return REVIT; }, projectUid, get RVP() { return RVP; }, get RVS() { return RVS; }, selectKey, revitShapeItems, get D() { return D; }, derivedOf, setActive: (i) => { setActive(i); refreshViews(); pvFit(); }, get PV() { return PV; }, camera, controls, camP, ctlP, setPlan, togglePlan, frameAll, zoomAt, get flying() { return !!fly; }, pvFit, pvShow, loadExample, openFiles, saveNow, drawPV, drawSection, snapshot, saveProjectDialog,
+window.__ps = { C, IO, get S() { return S; }, get W() { return W; }, get REVIT() { return REVIT; }, projectUid, get RVP() { return RVP; }, get RVS() { return RVS; }, selectKey, revitShapeItems, get D() { return D; }, derivedOf, setActive: (i) => { setActive(i); refreshViews(); pvFit(); }, get PV() { return PV; }, camera, controls, camP, ctlP, setPlan, togglePlan, frameAll, zoomAt, get flying() { return !!fly; }, get TRM() { return TRM; }, get GO() { return G.O; }, trimSnap, pvFit, pvShow, loadExample, openFiles, saveNow, drawPV, drawSection, snapshot, saveProjectDialog,
   /* pivot d'orbita: stato e un passo del loop senza aspettare il rAF (fermo a pannello nascosto) */
   orb: { get drag() { return orbDrag; }, get pivot() { return orbPivot.toArray(); }, get dot() { return orbDot && orbDot.visible; },
     step() { orbApply(performance.now()); controls.update(); camera.updateMatrixWorld(true); scene.updateMatrixWorld(true); } },

@@ -3740,7 +3740,13 @@ export function planFootprint({ axis, prof, map, sweep, zAt3, lo, hi, step = 1, 
   const ext = (s) => { const cs = crossSection({ axis, prof, map, sweep, zAt3, p: s, lite: true }); return cs ? cs.ext : [NaN, NaN]; };
   let Ls = [], Rs = [];
   const zones = (sweep.trims && sweep.trims.zones) || [];
-  const ring = (L, R) => [...simplify2D(cornerFix(L, corners, (s) => ext(s)[0]), tol), ...simplify2D(cornerFix(R, corners, (s) => ext(s)[1]), tol).reverse()];
+  // sul taglio a spezzata (0.24) l'anello si chiude lungo la traccia, coi suoi spigoli, non in linea retta
+  const bridge = (a, b) => wallPath(polyWallOf(zones, a, b), a, b);
+  const ring = (L, R) => {
+    const l = simplify2D(cornerFix(L, corners, (s) => ext(s)[0]), tol), r = simplify2D(cornerFix(R, corners, (s) => ext(s)[1]), tol).reverse();
+    if (!l.length || !r.length) return [...l, ...r];
+    return [...l, ...bridge(l[l.length - 1], r[0]), ...r, ...bridge(r[r.length - 1], l[0])];
+  };
   const flush = () => {
     if (Ls.length > 1) {
       // tagli (0.18): i due bordi spezzati dove entrano in una zona esclusa; i pezzi in ordine si chiudono sul piano
@@ -3806,7 +3812,9 @@ export function planWork({ axis, sweep, lo, hi, step = 1, tol = 0.01 }) {
   for (const a of hits.filter((h) => h.side < 0)) {
     let best = null, bd = Infinity;
     for (const b of hits) if (b.side > 0 && b.plane === a.plane) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; best = b; } }
-    if (best) cross.push([[a.x, a.y], [best.x, best.y]]);
+    if (!best) continue;
+    const path = [[a.x, a.y], ...wallPath(a.plane, [a.x, a.y], [best.x, best.y]), [best.x, best.y]];   // sulla spezzata (0.24) coi suoi spigoli
+    for (let i = 1; i < path.length; i++) cross.push([path[i - 1], path[i]]);
   }
   const edgesAt = (p) => { const sp = sweep.specAt(Math.min(hi, Math.max(lo, p))); return sp && sp.sh ? planEdges(sp) : {}; };
   for (const d of sweep.drops || []) { const E = edgesAt(d.p + 1e-6); across(d.p, E.in || E.out); }
@@ -3952,6 +3960,315 @@ export function trimMesh({ positions: P, index: I }, F, { tri } = {}) {
   return { keep: out(K), cut: out(C), open, thin };
 }
 
+/* ---- tagli a polilinea (0.24; richiesta dell'utente 2026-12-14: «in pianta devo poter disegnare una polilinea per fare il
+   cut», per seguire il contorno di un manufatto): la traccia è una spezzata di più punti E/N, prolungata ai capi lungo il primo
+   e l'ultimo lato; il taglio è il prisma verticale su di essa (un piano per lato, uniti sugli spigoli). Con due punti resta il
+   piano della 0.18, coi suoi numeri. ---- */
+
+/** I punti della traccia di un taglio [[x, y]…]: pts (polilinea, 0.24) se ci sono, altrimenti a e b; senza doppioni e senza
+ *  vertici in linea retta (non fanno spigolo). */
+export function trimTrace(t) {
+  const src = Array.isArray(t.pts) && t.pts.length >= 2 ? t.pts : [t.a, t.b], out = [];
+  for (const q of src) {
+    if (!q || !isNum(q[0]) || !isNum(q[1])) continue;
+    const l = out[out.length - 1];
+    if (l && Math.hypot(q[0] - l[0], q[1] - l[1]) < 1e-6) continue;
+    out.push([q[0], q[1]]);
+  }
+  for (let i = out.length - 2; i >= 1; i--) {
+    const a = out[i - 1], b = out[i], c = out[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+    if (Math.abs(ux * vy - uy * vx) <= 1e-9 * Math.hypot(ux, uy) * Math.hypot(vx, vy) && ux * vx + uy * vy > 0) out.splice(i, 1);
+  }
+  return out;
+}
+
+/** La spezzata di un taglio come lati [{ ax, ay, dx, dy, L, s0 }] (s0 = ascissa lungo la spezzata del primo punto del lato), in
+ *  coordinate attorno a (ox, oy); il primo e l'ultimo lato proseguono all'infinito. Ritorna { pts, segs, len }. */
+export function trimPoly(pts, { ox = 0, oy = 0 } = {}) {
+  const P = pts.map(([x, y]) => [x - ox, y - oy]), segs = [];
+  let s = 0;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[i + 1], L = Math.hypot(bx - ax, by - ay);
+    segs.push({ ax, ay, dx: (bx - ax) / L, dy: (by - ay) / L, L, s0: s });
+    s += L;
+  }
+  return { pts: P, segs, len: s };
+}
+
+/**
+ * Il punto della spezzata W (trimPoly, coi prolungamenti) più vicino a (x, y): { i (lato), s (ascissa lungo la spezzata,
+ * < 0 e > len sui prolungamenti), d (distanza con segno: > 0 a sinistra andando dal primo punto all'ultimo) }. Dove il più
+ * vicino è uno spigolo il segno è quello della regione: dalla parte interna dello spigolo si è a sinistra solo se si è a sinistra
+ * di tutti e due i lati, da quella esterna basta uno. d cambia segno solo attraversando la spezzata.
+ */
+export function polyNear(W, x, y) {
+  const S = W.segs, n = S.length;
+  let bi = 0, bt = 0, bd = Infinity;
+  for (let i = 0; i < n; i++) {
+    const g = S[i], ux = x - g.ax, uy = y - g.ay, t = Math.max(i === 0 ? -Infinity : 0, Math.min(i === n - 1 ? Infinity : g.L, ux * g.dx + uy * g.dy));
+    const fx = ux - g.dx * t, fy = uy - g.dy * t, d2 = fx * fx + fy * fy;
+    if (d2 < bd) { bd = d2; bi = i; bt = t; }
+  }
+  const g = S[bi], dist = Math.sqrt(bd);
+  const k = bt <= 0 && bi > 0 ? bi : bt >= g.L && bi < n - 1 ? bi + 1 : -1;          // lo spigolo k (fra il lato k − 1 e il lato k)
+  let sg;
+  if (k < 0) sg = g.dx * (y - g.ay) - g.dy * (x - g.ax);
+  else {
+    const p = S[k - 1], q = S[k], vx = x - q.ax, vy = y - q.ay, o1 = p.dx * vy - p.dy * vx, o2 = q.dx * vy - q.dy * vx;
+    sg = p.dx * q.dy - p.dy * q.dx > 0 ? Math.min(o1, o2) : Math.max(o1, o2);
+  }
+  return { i: bi, s: g.s0 + bt, d: sg > 0 ? dist : sg < 0 ? -dist : 0 };
+}
+
+/** Quanto il punto (E/N veri) sta dentro la zona per una sua parete (> 0 dentro): un piano { x, y, nx, ny } o una spezzata
+ *  { poly (trimPoly in E/N veri), sg } (0.24). */
+export function wallSide(q, x, y) {
+  return q.poly ? q.sg * polyNear(q.poly, x, y).d : (x - q.x) * q.nx + (y - q.y) * q.ny;
+}
+
+/**
+ * Ritaglio di una mesh CHIUSA (coordinate attorno all'origine di W) col prisma verticale della spezzata W (trimPoly, coi
+ * prolungamenti); sg = da che parte sta la zona (sg · polyNear.d > 0). keep = fuori, cut = dentro, chiusi da tappi sul prisma.
+ * 1. la mesh si divide (senza separarla) con le rette di tutti i lati, una alla volta: un punto nuovo per lato tagliato, calcolato
+ *    una volta e condiviso dai due triangoli; un vertice a meno di 0,1 mm dalla retta ci sta sopra (niente triangolini). Dopo, ogni
+ *    triangolo sta in una cella delle rette, tutta da una parte della spezzata: il baricentro dice quale (esatto anche dove un
+ *    triangolo grande passa uno spigolo: lo spigolo diventa un vertice);
+ * 2. gli anelli del taglio (lati fra un triangolo di keep e uno di cut, nel verso di keep) si srotolano sul prisma (ascissa lungo
+ *    la spezzata, quota) e diventano regioni coi fori (nestLoops) triangolate da tri; i triangoli che passano la verticale di uno
+ *    spigolo si spezzano lì (punti nuovi sulla verticale, condivisi), così ogni pezzo del tappo sta nel piano del suo lato.
+ * Niente da una delle due parti: la mesh torna com'era. Ritorna { keep, cut, open, thin } come trimMesh.
+ */
+export function trimMeshPoly({ positions: P0, index: I0 }, W, sg, { tri } = {}) {
+  const none = { positions: new Float64Array(0), index: new Uint32Array(0) }, same = { positions: P0, index: I0 };
+  const V = [], keyOf = new Map(), n0 = P0.length / 3, wid = new Int32Array(n0);
+  for (let v = 0; v < n0; v++) {
+    const k = Math.round(P0[3 * v] * 1e6) + "," + Math.round(P0[3 * v + 1] * 1e6) + "," + Math.round(P0[3 * v + 2] * 1e6);
+    let w = keyOf.get(k);
+    if (w === undefined) { w = V.length / 3; keyOf.set(k, w); V.push(P0[3 * v], P0[3 * v + 1], P0[3 * v + 2]); }
+    wid[v] = w;
+  }
+  let T = [];
+  for (let k = 0; k < I0.length; k += 3) { const a = wid[I0[k]], b = wid[I0[k + 1]], c = wid[I0[k + 2]]; if (a !== b && b !== c && c !== a) T.push(a, b, c); }
+  const ek = (a, b) => (a < b ? a * 1e8 + b : b * 1e8 + a);
+  // 1. divisione con le rette dei lati
+  for (const g of W.segs) {
+    const nv = V.length / 3, f = new Float64Array(nv), cache = new Map(), out = [];
+    for (let v = 0; v < nv; v++) { const d = g.dx * (V[3 * v + 1] - g.ay) - g.dy * (V[3 * v] - g.ax); f[v] = Math.abs(d) < 1e-4 ? 0 : d; }
+    const mid = (a, b) => {
+      if (a > b) [a, b] = [b, a];
+      const k = a * 1e8 + b;
+      let w = cache.get(k);
+      if (w === undefined) {
+        const t = f[a] / (f[a] - f[b]);
+        w = V.length / 3; cache.set(k, w);
+        V.push(V[3 * a] + (V[3 * b] - V[3 * a]) * t, V[3 * a + 1] + (V[3 * b + 1] - V[3 * a + 1]) * t, V[3 * a + 2] + (V[3 * b + 2] - V[3 * a + 2]) * t);
+      }
+      return w;
+    };
+    for (let k = 0; k < T.length; k += 3) {
+      const t = [T[k], T[k + 1], T[k + 2]], s = t.map((v) => Math.sign(f[v]));
+      if (!(s.includes(1) && s.includes(-1))) { out.push(t[0], t[1], t[2]); continue; }
+      const z = s.indexOf(0);
+      if (z >= 0) { const a = t[z], b = t[(z + 1) % 3], c = t[(z + 2) % 3], m = mid(b, c); out.push(a, b, m, a, m, c); continue; }
+      const j = s[0] !== s[1] && s[0] !== s[2] ? 0 : s[1] !== s[0] && s[1] !== s[2] ? 1 : 2;
+      const a = t[j], b = t[(j + 1) % 3], c = t[(j + 2) % 3], ab = mid(a, b), ca = mid(c, a);
+      out.push(a, ab, ca, ab, b, c, ab, c, ca);
+    }
+    T = out;
+  }
+  // da che parte sta ogni triangolo (1 keep, 2 cut)
+  const nt = T.length / 3, cls = new Uint8Array(nt);
+  let nCut = 0;
+  for (let k = 0; k < nt; k++) {
+    const a = T[3 * k], b = T[3 * k + 1], c = T[3 * k + 2];
+    const inZ = sg * polyNear(W, (V[3 * a] + V[3 * b] + V[3 * c]) / 3, (V[3 * a + 1] + V[3 * b + 1] + V[3 * c + 1]) / 3).d > 0;
+    cls[k] = inZ ? 2 : 1;
+    if (inZ) nCut++;
+  }
+  if (!nCut) return { keep: same, cut: none, open: 0, thin: 0 };
+  if (nCut === nt) return { keep: none, cut: same, open: 0, thin: 0 };
+  // 2. anelli del taglio nel verso di keep
+  const mask = new Map();
+  for (let k = 0; k < nt; k++) for (let j = 0; j < 3; j++) { const e = ek(T[3 * k + j], T[3 * k + (j + 1) % 3]); mask.set(e, (mask.get(e) || 0) | cls[k]); }
+  const seg = [];
+  for (let k = 0; k < nt; k++) if (cls[k] === 1) for (let j = 0; j < 3; j++) { const a = T[3 * k + j], b = T[3 * k + (j + 1) % 3]; if (mask.get(ek(a, b)) === 3) seg.push([a, b]); }
+  const from = new Map();
+  seg.forEach(([a], i) => { const l = from.get(a); if (l) l.push(i); else from.set(a, [i]); });
+  const used = new Uint8Array(seg.length), loops = [];
+  let open = 0, thin = 0;
+  for (let s0 = 0; s0 < seg.length; s0++) {
+    if (used[s0]) continue;
+    used[s0] = 1;
+    const chain = [seg[s0][0]];
+    let cur = seg[s0][1], closed = false;
+    for (let guard = 0; guard <= seg.length; guard++) {
+      if (cur === chain[0]) { closed = true; break; }
+      chain.push(cur);
+      const nx = (from.get(cur) || []).find((i) => !used[i]);
+      if (nx === undefined) break;
+      used[nx] = 1; cur = seg[nx][1];
+    }
+    if (closed && chain.length >= 3) loops.push(chain); else open++;
+  }
+  // srotolati sul prisma: ascissa lungo la spezzata (sulla verticale di uno spigolo se ci sta entro 1 mm) e quota
+  const corners = W.segs.slice(1).map((g) => g.s0), sOf = new Map(), Z = (v) => V[3 * v + 2];
+  const L2 = [], good = [];
+  for (const L of loops) {
+    const r = [];
+    let ok = true;
+    for (const v of L) {
+      const q = polyNear(W, V[3 * v], V[3 * v + 1]);
+      if (Math.abs(q.d) > 1e-3) { ok = false; break; }
+      let s = q.s;
+      for (const c of corners) if (Math.abs(s - c) < 1e-3) s = c;
+      sOf.set(v, s); r.push([s, Z(v)]);
+    }
+    if (ok) { L2.push(r); good.push(L); } else open++;
+  }
+  const capK = [], capC = [];
+  const xc = new Map();                                         // punti sulla verticale di uno spigolo: lato (a, b) × spigolo → vertice
+  const cross = (a, b, k) => {
+    const [p, q] = a < b ? [a, b] : [b, a], key = ek(p, q) + "|" + k;
+    let w = xc.get(key);
+    if (w === undefined) {
+      const c = corners[k], sp = sOf.get(p), sq = sOf.get(q), t = (c - sp) / (sq - sp), g = W.segs[k + 1];
+      w = V.length / 3; xc.set(key, w); sOf.set(w, c);
+      V.push(g.ax, g.ay, Z(p) + (Z(q) - Z(p)) * t);
+    }
+    return w;
+  };
+  const S = (v) => sOf.get(v);
+  const area3 = (a, b, c) => (S(b) - S(a)) * (Z(c) - Z(a)) - (Z(b) - Z(a)) * (S(c) - S(a));
+  for (const r of nestLoops(L2)) {
+    const lo = L2[r.outer];
+    let per = 0;
+    for (let i = 0; i < lo.length; i++) { const q = lo[(i + 1) % lo.length]; per += Math.hypot(q[0] - lo[i][0], q[1] - lo[i][1]); }
+    if (r.area < 5e-4 * per || !tri) { thin++; continue; }
+    const ids = [r.outer, ...r.holes], rings = ids.map((h) => L2[h]);
+    // i punti in linea coi vicini (la cima di uno scavo tagliato di sbieco, una scarpata: anche per spigoli) via prima del
+    // triangolatore, che ci farebbe triangoli piatti dal verso a caso; rimessi dopo (refill) a ventaglio sul lato che li copre
+    const kept = rings.map((q) => q.map((_, i) => i).filter((i) => {
+      const a = q[(i + q.length - 1) % q.length], p = q[i], b = q[(i + 1) % q.length], ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1];
+      return Math.abs(ux * vy - uy * vx) > 1e-9 * Math.hypot(ux, uy) * Math.hypot(vx, vy) || ux * vx + uy * vy <= 0;
+    }));
+    if (kept.some((k) => k.length < 3)) { thin++; continue; }
+    let faces;
+    try {
+      const map = [];
+      let base = 0;
+      kept.forEach((k, n) => { for (const i of k) map.push(base + i); base += rings[n].length; });
+      const f0 = tri(kept[0].map((i) => rings[0][i]), kept.slice(1).map((k, n) => k.map((i) => rings[n + 1][i])));
+      faces = refill(f0.map((f) => f.map((i) => map[i])), rings.map((q) => q.length));
+    } catch (_) { open++; continue; }
+    const all = ids.flatMap((h) => good[h]);
+    // il tappo di keep percorre il bordo al contrario dei suoi triangoli: verso opposto a quello dell'anello esterno, deciso per
+    // tutta la regione (come in trimMesh: il verso di un triangolo quasi piatto è rumore)
+    let ao = 0, af = 0;
+    for (let i = 0; i < lo.length; i++) { const q = lo[(i + 1) % lo.length]; ao += lo[i][0] * q[1] - q[0] * lo[i][1]; }
+    for (const [i, j, k] of faces) af += area3(all[i], all[j], all[k]);
+    const flip = Math.sign(af) === Math.sign(ao), sgn = -Math.sign(ao) || 1;
+    for (const [i, j, k] of faces) {
+      const t = flip ? [all[i], all[k], all[j]] : [all[i], all[j], all[k]];
+      // i punti sulle verticali degli spigoli che il triangolo attraversa, nel giro del triangolo
+      const ring = [];
+      for (let e = 0; e < 3; e++) {
+        const a = t[e], b = t[(e + 1) % 3], sa = S(a), sb = S(b);
+        ring.push(a);
+        const ks = [];
+        corners.forEach((c, kk) => { if (Math.min(sa, sb) < c - 1e-9 && Math.max(sa, sb) > c + 1e-9) ks.push(kk); });
+        if (sb < sa) ks.reverse();
+        for (const kk of ks) ring.push(cross(a, b, kk));
+      }
+      if (ring.length === 3) { capK.push(t[0], t[1], t[2]); capC.push(t[0], t[2], t[1]); continue; }
+      // un pezzo per striscia fra due spigoli (convesso: i vertici del giro dentro la striscia, nell'ordine), tagliato a orecchie
+      const bounds = [-Infinity, ...corners, Infinity];
+      for (let b = 0; b + 1 < bounds.length; b++) {
+        const p = ring.filter((v) => S(v) >= bounds[b] - 1e-9 && S(v) <= bounds[b + 1] + 1e-9);
+        for (let guard = 0; p.length >= 3 && guard < 64; guard++) {
+          let hit = -1;
+          for (let i = 0; i < p.length && hit < 0; i++) { const ar = area3(p[(i + p.length - 1) % p.length], p[i], p[(i + 1) % p.length]); if (Math.abs(ar) > 1e-12 && Math.sign(ar) === sgn) hit = i; }
+          if (hit < 0) break;
+          const a = p[(hit + p.length - 1) % p.length], v = p[hit], c = p[(hit + 1) % p.length];
+          capK.push(a, v, c); capC.push(a, c, v);
+          p.splice(hit, 1);
+        }
+        for (let i = 1; i + 1 < p.length; i++) { capK.push(p[0], p[i], p[i + 1]); capC.push(p[0], p[i + 1], p[i]); }   // resto piatto: i lati restano cuciti
+      }
+    }
+  }
+  const build = (list) => {
+    const pos = [], idx = [], m = new Map();
+    for (const v of list) { let i = m.get(v); if (i === undefined) { i = pos.length / 3; m.set(v, i); pos.push(V[3 * v], V[3 * v + 1], V[3 * v + 2]); } idx.push(i); }
+    return { positions: Float64Array.from(pos), index: Uint32Array.from(idx) };
+  };
+  const KL = [], CL = [];
+  for (let k = 0; k < nt; k++) (cls[k] === 1 ? KL : CL).push(T[3 * k], T[3 * k + 1], T[3 * k + 2]);
+  return { keep: build(KL.concat(capK)), cut: build(CL.concat(capC)), open, thin };
+}
+
+/**
+ * I punti dell'anello che il triangolatore ha tolto perché in linea esatta coi vicini (earcut: quote uguali lungo la cima di
+ * uno scavo tagliato di sbieco) rimessi: il triangolo col lato fra i due punti rimasti si spezza a ventaglio su quelli tolti,
+ * così il tappo ha tutti i vertici del bordo della mesh (senza, la mesh resta aperta lì). faces = [[i, j, k]…] negli indici
+ * degli anelli di seguito, lens = le loro lunghezze.
+ */
+function refill(faces, lens) {
+  const used = new Set(), out = faces.map((f) => [f[0], f[1], f[2]]);
+  for (const f of out) for (const i of f) used.add(i);
+  let off = 0;
+  for (const n of lens) {
+    const at = (k) => off + ((k % n) + n) % n;
+    let k0 = -1;
+    for (let k = 0; k < n && k0 < 0; k++) if (used.has(off + k)) k0 = k;
+    for (let k = 0; k0 >= 0 && k < n; k++) {
+      const u = at(k0 + k);
+      if (!used.has(u)) continue;
+      const run = [];
+      let j = k + 1;
+      while (j < n && !used.has(at(k0 + j))) run.push(at(k0 + j++));
+      if (!run.length) continue;
+      const w = at(k0 + j), fi = out.findIndex((f) => [0, 1, 2].some((e) => (f[e] === u && f[(e + 1) % 3] === w) || (f[e] === w && f[(e + 1) % 3] === u)));
+      if (fi < 0) continue;
+      const f = out[fi], e1 = [0, 1, 2].find((e) => f[e] === u && f[(e + 1) % 3] === w), e = e1 !== undefined ? e1 : [0, 1, 2].find((e) => f[e] === w && f[(e + 1) % 3] === u);
+      const seq = e1 !== undefined ? [u, ...run, w] : [w, ...run.reverse(), u], x = f[(e + 2) % 3], add = [];
+      for (let i = 0; i + 1 < seq.length; i++) add.push([seq[i], seq[i + 1], x]);
+      out.splice(fi, 1, ...add);
+    }
+    off += n;
+  }
+  return out;
+}
+
+/** La parete (di una delle zone) su cui stanno due punti [x, y] (E/N veri, entro 1 mm), se è una spezzata; altrimenti null. */
+function polyWallOf(zones, a, b) {
+  for (const z of zones) for (const q of z.planes) if (q.poly && Math.abs(polyNear(q.poly, a[0], a[1]).d) < 1e-3 && Math.abs(polyNear(q.poly, b[0], b[1]).d) < 1e-3) return q;
+  return null;
+}
+/** Gli spigoli della spezzata di una parete fra due suoi punti a e b ([x, y]), da a verso b: per chiudere ingombro e testata
+ *  lungo la traccia invece che in linea retta. Nessuno se la parete è un piano. */
+export function wallPath(q, a, b) {
+  if (!q || !q.poly) return [];
+  const sa = polyNear(q.poly, a[0], a[1]).s, sb = polyNear(q.poly, b[0], b[1]).s, out = [];
+  for (const g of q.poly.segs.slice(1)) if (Math.min(sa, sb) < g.s0 - 1e-6 && Math.max(sa, sb) > g.s0 + 1e-6) out.push(g);
+  out.sort((g, h) => (sb > sa ? g.s0 - h.s0 : h.s0 - g.s0));
+  return out.map((g) => [g.ax, g.ay]);
+}
+/** Quanto la traccia di una parete a spezzata si allunga sull'asse attorno alla progressiva p: la distanza massima, lungo l'asse,
+ *  dei suoi punti (lati e prolungamenti) che stanno entro W dall'asse. fld = axisField dell'asse. */
+function polyReach(q, fld, W, p) {
+  let out = 0;
+  const far = W / TRIM.minSin + TRIM.pad;
+  const look = (x, y) => { const u = fld.at(x, y); if (Math.abs(u) <= W) out = Math.max(out, Math.abs(fld.s - p)); };
+  const S = q.poly.segs, n = S.length;
+  S.forEach((g, i) => {
+    const t0 = i === 0 ? -far : 0, t1 = i === n - 1 ? g.L + far : g.L, m = Math.max(1, Math.ceil((t1 - t0) / 0.25));
+    for (let j = 0; j <= m; j++) { const t = t0 + (t1 - t0) * j / m; look(g.ax + g.dx * t, g.ay + g.dy * t); }
+  });
+  return out;
+}
+const FIELDS = new WeakMap();
+const fieldOf = (axis) => { let f = FIELDS.get(axis); if (!f) { f = axisField(planPoints(axis, 0.01)); FIELDS.set(axis, f); } return f; };
+
 /**
  * Una zona esclusa = intersezione di semipiani verticali [{ x, y, nx, ny }] (punto e normale in E/N; dentro la zona dove
  * (p − punto)·normale > 0); mesh in coordinate attorno a O. Un piano alla volta (il minimo delle distanze interpolato lungo un
@@ -3967,7 +4284,9 @@ export function trimZone(mesh, planes, { O = { x: 0, y: 0 }, tri, win = null } =
   const field = (fn) => { const P = rest.positions, F = new Float64Array(P.length / 3); for (let v = 0; v < F.length; v++) F[v] = fn(P[3 * v] + O.x, P[3 * v + 1] + O.y); return F; };
   for (const q of planes) {
     if (!rest.index.length) break;
-    const t = trimMesh(rest, field((x, y) => (x - q.x) * q.nx + (y - q.y) * q.ny), { tri });
+    // parete a spezzata (0.24): il prisma sulla traccia, nelle coordinate della mesh
+    const t = q.poly ? trimMeshPoly(rest, trimPoly(q.poly.pts, { ox: O.x, oy: O.y }), q.sg, { tri })
+      : trimMesh(rest, field((x, y) => (x - q.x) * q.nx + (y - q.y) * q.ny), { tri });
     kept.push(t.keep); rest = t.cut; open += t.open; thin += t.thin;
   }
   if (win && rest.index.length) {
@@ -3981,8 +4300,8 @@ export function trimZone(mesh, planes, { O = { x: 0, y: 0 }, tri, win = null } =
 export const TRIM = Object.freeze({ near: 50, minSin: 0.1, pad: 2 });
 
 /**
- * Le tracce dei tagli sull'asse e le zone escluse. trims = [{ id, a: [x, y], b: [x, y], ex }] in E/N veri (la traccia orizzontale
- * del piano verticale, retta infinita); ex = "auto" | "before" (il pezzo verso l'inizio) | "after" (verso la fine) | "next" (il
+ * Le tracce dei tagli sull'asse e le zone escluse. trims = [{ id, a: [x, y], b: [x, y], pts?, ex }] in E/N veri (la traccia orizzontale
+ * del piano verticale, retta infinita; pts = [[x, y]…] con tre o più punti: una spezzata, 0.24, vedi trimTrace); ex ="auto" | "before" (il pezzo verso l'inizio) | "after" (verso la fine) | "next" (il
  * tratto fino al taglio dopo). Per taglio la progressiva p dove la traccia incontra l'asse più vicino al suo punto medio e il seno
  * dell'angolo con l'asse; non vale (ok = false) se non lo incontra fra lo e hi o se è quasi parallela (sin < TRIM.minSin).
  * «auto» (proposta del tool): due tagli entro near = il tratto fra loro, un taglio solo = il pezzo verso il capo più vicino se dista
@@ -3993,10 +4312,39 @@ export const TRIM = Object.freeze({ near: 50, minSin: 0.1, pad: 2 });
  */
 export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.near } = {}) {
   const pts = planPoints(axis, 0.01);
+  // traccia a spezzata (0.24): dove incontra l'asse (coi prolungamenti); se più d'una volta, quella sui lati veri e più vicina al
+  // mezzo della spezzata; angolo e piano locale = quelli del lato incontrato
+  const polyAt = (t, tr, ex) => {
+    const Wp = trimPoly(tr), d = (q) => polyNear(Wp, q.x, q.y).d;
+    let best = null;
+    for (let i = 1; i < pts.length; i++) {
+      const A = pts[i - 1], B = pts[i], da = d(A), db = d(B);
+      if (da * db > 0 || da === db) continue;
+      let s0 = A.s, s1 = B.s;
+      const g = (s) => d(planAt(axis, s));
+      for (let it = 0; it < 50 && s1 - s0 > 1e-9; it++) { const m = (s0 + s1) / 2; if ((g(m) > 0) === (g(s0) > 0)) s0 = m; else s1 = m; }
+      const s = (s0 + s1) / 2, q = planAt(axis, s), nr = polyNear(Wp, q.x, q.y), sg = Wp.segs[nr.i];
+      const score = Math.max(0, -nr.s, nr.s - Wp.len) * 1e6 + Math.abs(nr.s - Wp.len / 2);
+      if (!best || score < best.score) best = { s, x: q.x, y: q.y, score, sin: Math.abs(q.tx * sg.dy - q.ty * sg.dx), g: sg };
+    }
+    if (!best || best.s < lo - 1e-6 || best.s > hi + 1e-6) return { id: t.id, ok: false, ex };
+    // un capo che prosegue quasi parallelo all'asse vicino all'opera (la polilinea finita lungo un muro d'ala parallelo): il
+    // prolungamento taglierebbe l'opera per lungo; si avvisa (rayPar), la traccia resta com'è
+    const rayPar = [[Wp.segs[0], tr[0]], [Wp.segs[Wp.segs.length - 1], tr[tr.length - 1]]].some(([g, q]) => {
+      const nq = nearestS(axis, q[0], q[1]);
+      if (!nq || nq.d > TRIM.near) return false;
+      const w = planAt(axis, nq.s);
+      return Math.abs(w.tx * g.dy - w.ty * g.dx) < TRIM.minSin;
+    });
+    return { id: t.id, ok: best.sin >= TRIM.minSin, p: best.s, x: best.x, y: best.y, sin: best.sin, ex, ax: best.g.ax, ay: best.g.ay, nx: -best.g.dy, ny: best.g.dx, poly: Wp, rayPar };
+  };
   const at = trims.map((t) => {
-    const ax = t.a[0], ay = t.a[1], L = Math.hypot(t.b[0] - ax, t.b[1] - ay), ex = t.ex || "auto";
+    const tr = trimTrace(t), ex = t.ex || "auto";
+    if (tr.length < 2) return { id: t.id, ok: false, ex };
+    if (tr.length > 2) return polyAt(t, tr, ex);
+    const [a, b] = tr, ax = a[0], ay = a[1], L = Math.hypot(b[0] - ax, b[1] - ay);
     if (!(L > 1e-6)) return { id: t.id, ok: false, ex };
-    const dx = (t.b[0] - ax) / L, dy = (t.b[1] - ay) / L, nx = -dy, ny = dx, mx = (ax + t.b[0]) / 2, my = (ay + t.b[1]) / 2;
+    const dx = (b[0] - ax) / L, dy = (b[1] - ay) / L, nx = -dy, ny = dx, mx = (ax + b[0]) / 2, my = (ay + b[1]) / 2;
     const d = (q) => (q.x - ax) * nx + (q.y - ay) * ny;
     let best = null;
     for (let i = 1; i < pts.length; i++) {
@@ -4012,8 +4360,9 @@ export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.n
     return { id: t.id, ok: best.sin >= TRIM.minSin, p: best.s, x: best.x, y: best.y, sin: best.sin, ex, ax, ay, nx, ny };
   });
   const plane = (t, dir) => {
-    const q = planAt(axis, t.p + dir * 0.01), sg = (q.x - t.ax) * t.nx + (q.y - t.ay) * t.ny > 0 ? 1 : -1;
-    return { x: t.ax, y: t.ay, nx: sg * t.nx, ny: sg * t.ny };
+    const q = planAt(axis, t.p + dir * 0.01), sg = (t.poly ? polyNear(t.poly, q.x, q.y).d : (q.x - t.ax) * t.nx + (q.y - t.ay) * t.ny) > 0 ? 1 : -1;
+    // spezzata (0.24): la parete è la spezzata (sg = la parte della zona), x/y/nx/ny il piano del lato che incontra l'asse
+    return t.poly ? { x: t.ax, y: t.ay, nx: sg * t.nx, ny: sg * t.ny, poly: t.poly, sg } : { x: t.ax, y: t.ay, nx: sg * t.nx, ny: sg * t.ny };
   };
   const ok = at.filter((t) => t.ok).sort((a, b) => a.p - b.p), used = new Set(), zones = [];
   ok.forEach((t, i) => {
@@ -4055,7 +4404,9 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
   }
   for (const z of zones) {
     const mg = W / Math.max(TRIM.minSin, z.sin) + TRIM.pad;
-    const w0 = z.kind === "before" ? -Infinity : z.p0 - mg, w1 = z.kind === "after" ? Infinity : z.p1 + mg;
+    // parete a spezzata (0.24): la finestra copre anche quanto la sua traccia si allunga sull'asse dentro la larghezza dell'opera
+    const reach = (q, p) => (q && q.poly ? Math.max(mg, polyReach(q, fld, W, p) + TRIM.pad) : mg);
+    const w0 = z.kind === "before" ? -Infinity : z.p0 - reach(z.planes[0], z.p0), w1 = z.kind === "after" ? Infinity : z.p1 + reach(z.planes[z.kind === "between" ? 1 : 0], z.p1);
     z.w0 = w0; z.w1 = w1;                                     // la finestra serve anche alle linee in pianta (zoneSplit)
     const win = (x, y) => { fld.at(x, y); return Math.max(w0 - fld.s, fld.s - w1); };
     for (const t of parts) {
@@ -4111,6 +4462,7 @@ export function trimEnds(sweep, axis, lo, hi) {
 export function trimBand(e, args) {
   const cs = crossSection({ ...args, p: e.p - e.dir * 0.01, lite: true });
   const W = cs ? Math.max(Math.abs(cs.ext[0]), Math.abs(cs.ext[1])) : 0, s = Math.max(TRIM.minSin, Math.min(1, e.sin));
+  if (e.plane && e.plane.poly) return polyReach(e.plane, fieldOf(args.axis), W, e.p);    // spezzata (0.24): fin dove arriva la traccia
   return W * Math.sqrt(Math.max(0, 1 - s * s)) / s;
 }
 
@@ -4156,9 +4508,35 @@ function clipLineU(line, uc, keepLeft) {
  * traccia nella sezione, per disegnarla), o null.
  */
 export function clipCross(cs, axis, plane) {
-  const w = planAt(axis, cs.p), k = w.ty * plane.nx - w.tx * plane.ny, d0 = (w.x - plane.x) * plane.nx + (w.y - plane.y) * plane.ny;
-  if (Math.abs(k) < 1e-6) { cs.trim = null; return cs; }
-  const uc = -d0 / k, keepLeft = k > 0, inn = (u) => (keepLeft ? u <= uc + 1e-9 : u >= uc - 1e-9);
+  const w = planAt(axis, cs.p);
+  let bounds = [];
+  if (plane.poly) {
+    // spezzata (0.24): dove la linea della sezione (u a destra) incontra la traccia coi prolungamenti; resta il pezzo attorno
+    // all'asse fra il primo incontro a sinistra e il primo a destra (una traccia che gira attorno all'opera la taglia dai due lati)
+    const S = plane.poly.segs, n = S.length, rx = w.ty, ry = -w.tx, us = [];
+    S.forEach((g, i) => {
+      const det = g.dx * ry - g.dy * rx;
+      if (Math.abs(det) < 1e-12) return;
+      const ex = w.x - g.ax, ey = w.y - g.ay, t = (ex * ry - ey * rx) / det, u = (ex * g.dy - ey * g.dx) / det;
+      if ((i > 0 && t < -1e-9) || (i < n - 1 && t > g.L + 1e-9)) return;
+      us.push(u);
+    });
+    const inZ = (u) => wallSide(plane, w.x + rx * u, w.y + ry * u) > 0;
+    const uR = us.filter((u) => u > 1e-9 && inZ(u + 1e-4)).sort((a, b) => a - b)[0], uL = us.filter((u) => u < -1e-9 && inZ(u - 1e-4)).sort((a, b) => b - a)[0];
+    if (uR !== undefined) bounds.push({ u: uR, keepLeft: true });
+    if (uL !== undefined) bounds.push({ u: uL, keepLeft: false });
+  } else {
+    const k = w.ty * plane.nx - w.tx * plane.ny, d0 = (w.x - plane.x) * plane.nx + (w.y - plane.y) * plane.ny;
+    if (Math.abs(k) >= 1e-6) bounds = [{ u: -d0 / k, keepLeft: k > 0 }];
+  }
+  if (!bounds.length) { cs.trim = null; cs.trims = []; return cs; }
+  for (const b of bounds) clipCrossAt(cs, b.u, b.keepLeft);
+  cs.trims = bounds; cs.trim = bounds.reduce((a, b) => (Math.abs(b.u) < Math.abs(a.u) ? b : a));
+  return cs;
+}
+/** Il ritaglio di clipCross su una retta u = uc della sezione: resta il lato keepLeft (u ≤ uc) o l'altro. */
+function clipCrossAt(cs, uc, keepLeft) {
+  const inn = (u) => (keepLeft ? u <= uc + 1e-9 : u >= uc - 1e-9);
   const polys = [];
   for (const p of cs.structure.polys) { const c = clipPolyU(p, uc, keepLeft); if (c) polys.push(c); }
   const circles = [];
@@ -4174,7 +4552,6 @@ export function clipCross(cs, axis, plane) {
   cs.design = d.length ? d[0] : [];
   cs.marks = cs.marks.filter((m) => inn(m.u));
   cs.ext = keepLeft ? [Math.min(cs.ext[0], uc), Math.min(cs.ext[1], uc)] : [Math.max(cs.ext[0], uc), Math.max(cs.ext[1], uc)];
-  cs.trim = { u: uc, keepLeft };
   return cs;
 }
 
@@ -4209,7 +4586,7 @@ export function sliceAreas(sweep, axis, p, { reach = 80 } = {}) {
  */
 export function zoneSplit(pts, zones, ends = null) {
   if (!zones.length) return [pts];
-  const g = (z, x, y) => Math.min(...z.planes.map((q) => (x - q.x) * q.nx + (y - q.y) * q.ny));
+  const g = (z, x, y) => Math.min(...z.planes.map((q) => wallSide(q, x, y)));
   const inZ = (q) => zones.find((z) => q.p >= z.w0 && q.p <= z.w1 && g(z, q.x, q.y) > 0) || null;
   const out = [];
   let cur = [], prevZ = null;
@@ -4223,7 +4600,7 @@ export function zoneSplit(pts, zones, ends = null) {
         const inside0 = g(z, a.x, a.y) > 0;
         for (let it = 0; it < 50; it++) { const t = (t0 + t1) / 2, [x, y] = at(t); if ((g(z, x, y) > 0) === inside0) t0 = t; else t1 = t; }
         const t = (t0 + t1) / 2, [x, y] = at(t), b = { p: a.p + (q.p - a.p) * t, x, y };
-        if (ends) { let pl = z.planes[0], best = Infinity; for (const pq of z.planes) { const d = Math.abs((x - pq.x) * pq.nx + (y - pq.y) * pq.ny); if (d < best) { best = d; pl = pq; } } ends.push({ x, y, zone: z, plane: pl }); }
+        if (ends) { let pl = z.planes[0], best = Infinity; for (const pq of z.planes) { const d = Math.abs(wallSide(pq, x, y)); if (d < best) { best = d; pl = pq; } } ends.push({ x, y, zone: z, plane: pl }); }
         if (zq) { cur.push(b); out.push(cur); cur = []; } else cur.push(b);
       }
     }
