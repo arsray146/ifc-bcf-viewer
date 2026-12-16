@@ -1199,7 +1199,12 @@ function toBisector(s, x, y) {
 }
 
 /** Fosso trapezio: valori dell'utente (VI02). hw (0.23): spessore del muretto di chiusura ai salti (0 = niente). */
-export const DITCH = Object.freeze({ b: 0.5, h: 0.5, m: 1, t: 0.15, berm: 0.5, cut: 1.5, fill: 1.5, hw: 0.3 });
+/** mat (0.25): il materiale del rivestimento, «cls» (calcestruzzo) o «mcs» (misto cemento-sassi); stessa forma, cambiano nome,
+ *  colore, materiale IFC, computo e classe in Revit (scelta dell'utente del 2026-12-16, «devo poter usare il misto cemento-sassi»). */
+export const DITCH = Object.freeze({ b: 0.5, h: 0.5, m: 1, t: 0.15, berm: 0.5, cut: 1.5, fill: 1.5, hw: 0.3, mat: "cls" });
+export const LINING_MATS = Object.freeze(["cls", "mcs"]);
+/** Il tratto ha il rivestimento del fosso in misto cemento-sassi? (nel computo e nel tabulato la classe «lining_mcs») */
+export const isMcs = (t) => !!t && (t.stype || "ditch") === "ditch" && !!t.P && t.P.mat === "mcs";
 
 const shoelace = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
@@ -2476,7 +2481,7 @@ export function sectionParams(type, P = {}) {
   if (type === "box") return { ...BOX, ...P };
   if (type === "pipe") { const q = { ...PIPE, ...P }; return { ...q, bed: q.bed != null ? q.bed : 0.1 + q.dn / 10000 }; }
   const q = { ...DITCH, ...P };
-  return { ...q, tf: q.tf != null ? q.tf : q.t };
+  return { ...q, tf: q.tf != null ? q.tf : q.t, mat: LINING_MATS.includes(q.mat) ? q.mat : DITCH.mat };
 }
 /** La sezione di un tipo coi suoi parametri. */
 export function sectionShape(type, P) {
@@ -3452,7 +3457,7 @@ export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.m
   } else {
     const { ue, uo, ui, hb, h } = sh;
     out.structure.polys.push(A(sh.ring));
-    out.areas.push({ key: "lining", a: sh.liningArea });
+    out.areas.push({ key: sh.d && sh.d.mat === "mcs" ? "lining_mcs" : "lining", a: sh.liningArea });   // misto cemento-sassi (0.25): la sua riga
     out.zF = zb - sh.tf;
     const inner = [[-ui, h], [-hb, 0], [hb, 0], [ui, h]];
     ext = [-ue, ue];
@@ -3545,7 +3550,7 @@ export function crossSheets({ axis, prof, map, ctl, sweep, zAt3, lo, hi, square 
    scarto; un riepilogo con i totali di tutte le opere.
    ========================================================================= */
 /** Le classi del tabulato nell'ordine delle colonne: prima le terre, poi i materiali dell'opera, le blindature in fondo. */
-export const EARTH_KEYS = Object.freeze(["cut", "fill", "backfill", "emb", "restore", "lining", "lean", "mix", "pipe", "bed", "surround", "cover", "shore"]);
+export const EARTH_KEYS = Object.freeze(["cut", "fill", "backfill", "emb", "restore", "lining", "lining_mcs", "lean", "mix", "pipe", "bed", "surround", "cover", "shore"]);
 
 /**
  * Il tabulato dalle righe [{ n, p, kind, a: { classe: area } }] crescenti in p: colonne = le classi di EARTH_KEYS con un'area (o un
@@ -3580,7 +3585,7 @@ export function earthTool(parts) {
   const t = {};
   const add = (k, v) => { if (v > 0) t[k] = (t[k] || 0) + v; };
   for (const p of parts) {
-    for (const [k, v] of Object.entries(p.vol || {})) if (k !== "void") add(k === "fill" && p.stype !== "ditch" ? "backfill" : k, v);
+    for (const [k, v] of Object.entries(p.vol || {})) if (k !== "void") add(k === "fill" && p.stype !== "ditch" ? "backfill" : k === "lining" && isMcs(p) ? "lining_mcs" : k, v);
     add("shore", p.shore || 0);
   }
   return t;
@@ -4421,7 +4426,8 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
         const vk = Math.abs(meshVolume(r.keep)), vc = Math.abs(meshVolume(r.cut));
         if (!r.cut.index.length) continue;
         if (r.keep.index.length) t.mesh[k] = r.keep; else delete t.mesh[k];
-        if (t.bands) delete t.bands[k];                        // mesh tagliata: le sezioni non la descrivono più (in Revit i triangoli)
+        // mesh tagliata (0.25): le sezioni restano intere, col segno della zona che Revit toglie (bandCuts)
+        if (t.bands && t.bands[k]) { if (r.keep.index.length) bandCuts(t, k, z, { O, fld, w0, w1, win }); else dropBands(t, k); }
         if (t.vol && isNum(t.vol[k])) t.vol[k] = r.keep.index.length && vk + vc > 1e-12 ? t.vol[k] * vk / (vk + vc) : 0;
       }
       // tutto dentro la zona: il tratto non c'è più (fuori da IFC, .3dm e computo; la pagina lo salta)
@@ -4434,6 +4440,101 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
     }
   }
   return out;
+}
+
+/**
+ * Le sezioni di un solido ritagliato da una zona (0.25, «Porta in Revit»). Prima si buttavano e il tratto andava a Revit coi
+ * triangoli: una maglia liscia, senza spigoli (prova dell'utente del 2026-12-16 sull'inalveazione, tratto 19 con due tagli a
+ * metà, uno a spezzata: «sembra non avere spigoli, tutta smussata»). Ora restano intere e per ogni gruppo d'anelli si segna
+ * la zona in t.bandCuts[k][gruppo] = [{ a, b, planes, win }]: gli anelli a…b (i raccordi fra loro passano per la finestra di
+ * progressive [w0, w1] della zona), i piani e le pareti della zona (come trimZone) e la finestra. Le usa bandSplit, solo
+ * per «Porta in Revit». Raccordare le sezioni con un anello sul taglio non si può: le stazioni a cavallo del piano (3-4 per
+ * taglio nell'inalveazione, anche col passo di 10 m) e le pareti a spezzata non stanno su un piano.
+ */
+function bandCuts(t, k, z, { O, fld, w0, w1, win }) {
+  const cuts = ((t.bandCuts ||= {})[k] ||= t.bands[k].map(() => []));
+  t.bands[k].forEach((rings, g) => {
+    // la progressiva di ogni anello (dal suo centro), poi i raccordi che toccano la finestra
+    const s = rings.map((r) => {
+      let x = 0, y = 0;
+      for (const p of r) { x += p[0]; y += p[1]; }
+      fld.at(x / r.length + O.x, y / r.length + O.y);
+      return fld.s;
+    });
+    let a = -1, b = -1;
+    for (let i = 0; i + 1 < rings.length; i++) {
+      if (Math.max(s[i], s[i + 1]) < w0 || Math.min(s[i], s[i + 1]) > w1) continue;
+      if (a < 0) a = i;
+      b = i + 1;
+    }
+    if (a >= 0) cuts[g].push({ a, b, planes: z.planes, win });
+  });
+}
+
+/**
+ * Un gruppo d'anelli di un solido ritagliato (0.25, «Porta in Revit»): i raccordi che le zone non toccano restano sezioni
+ * (gruppi di anelli consecutivi: Revit li raccorda, spigoli veri); quelli che toccano, di seguito, diventano un pezzo chiuso di
+ * triangoli — il loft dei loro anelli coi tappi, ritagliato qui con le stesse zone della vista (trimZone: piani e pareti a
+ * spezzata, coi tappi sul taglio): in Revit un solido dai triangoli, solo vicino al taglio. cuts = t.bandCuts[k][gruppo],
+ * O = l'origine delle mesh, tri = il triangolatore dei tappi. → { groups: [[anello…]…], tails: [mesh], cut: [{ rings, zones,
+ * mesh }] } (mesh attorno a O). I raccordi tutti dentro una zona non ci sono più (prima finivano nel pezzo ai tagli, vuoti);
+ * cut = i pezzi ai tagli coi loro anelli e le zone che li toccano (0.25: con l'add-in che sa tagliare, «shapes.zones», Revit
+ * raccorda gli anelli e toglie le zone lui — i triangoli tagliati qui avevano lati di 1 mm e buchi e in Revit restavano
+ * lisci, prova dell'utente: «ci sono parti senza spigoli»; mesh resta di riserva). tails = le loro mesh, come prima.
+ */
+export function bandSplit(rings, cuts, { O = { x: 0, y: 0 }, tri } = {}) {
+  const n = rings.length, ns = Math.max(0, n - 1), st = new Int8Array(ns), by = Array.from({ length: ns }, () => []);
+  // per raccordo: 0 = le zone non lo toccano, 1 = tagliato (ne resta una parte), 2 = tutto dentro una zona
+  for (const c of cuts) for (let i = Math.max(0, c.a); i < Math.min(ns, c.b); i++) {
+    if (st[i] === 2) continue;
+    const t = trimZone(loftBand([rings[i], rings[i + 1]]), c.planes, { O, tri, win: c.win });
+    if (!t.cut.index.length) continue;
+    by[i].push(c);
+    st[i] = t.keep.index.length ? 1 : 2;
+  }
+  const groups = [], tails = [], cut = [];
+  for (let i = 0; i < ns;) {
+    let j = i;
+    while (j < ns && st[j] === st[i]) j++;                      // i…j-1: raccordi con lo stesso stato, anelli i…j
+    if (st[i] === 1) {
+      // come la mesh della vista: prima via i triangoli nulli dei punti doppi (gli smussi nulli), poi il taglio coi tappi
+      const zones = [...new Set(by.slice(i, j).flat())];
+      let m = compactMesh(loftBand(rings.slice(i, j + 1)));
+      for (const c of zones) if (m.index.length) m = trimZone(m, c.planes, { O, tri, win: c.win }).keep;
+      if (m.index.length) { tails.push(m); cut.push({ rings: rings.slice(i, j + 1), zones, mesh: m }); }
+    } else if (st[i] === 0) groups.push(rings.slice(i, j + 1));
+    i = j;
+  }
+  return { groups, tails, cut };
+}
+
+/**
+ * La parte di pianta dentro la zona per una parete a spezzata { poly (trimPoly in E/N veri), sg } (wallSide > 0), come
+ * poligono antiorario [[x, y]…] attorno a O: la spezzata coi prolungamenti di reach metri ai due capi (come polyNear), chiusa
+ * a reach metri dalla parte della zona (0.25, «Porta in Revit»: Revit toglie dai raccordi tagliati il prisma verticale su
+ * questo poligono). null se la spezzata non ha due punti distinti.
+ */
+export function wallRegion(q, { O = { x: 0, y: 0 }, reach = 200 } = {}) {
+  const P = [];
+  for (const [x, y] of q.poly.pts) {
+    const p = [x - O.x, y - O.y], l = P[P.length - 1];
+    if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1e-9) P.push(p);
+  }
+  if (P.length < 2) return null;
+  const dir = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+  const a = P[0], b = P[P.length - 1], d0 = dir(a, P[1]), dn = dir(P[P.length - 2], b), s = q.sg > 0 ? 1 : -1;   // s > 0: la zona a sinistra
+  const A = [a[0] - d0[0] * reach, a[1] - d0[1] * reach], B = [b[0] + dn[0] * reach, b[1] + dn[1] * reach];
+  const out = [A, ...P, B, [B[0] - s * dn[1] * reach, B[1] + s * dn[0] * reach], [A[0] - s * d0[1] * reach, A[1] + s * d0[0] * reach]];
+  let area = 0;
+  for (let i = 0; i < out.length; i++) { const [x1, y1] = out[i], [x2, y2] = out[(i + 1) % out.length]; area += x1 * y2 - x2 * y1; }
+  return area < 0 ? out.reverse() : out;
+}
+/** Il loft chiuso (coi tappi, normali verso fuori) di un gruppo d'anelli: i triangoli di riserva per «Porta in Revit». */
+export const bandMesh = (rings) => compactMesh(loftBand(rings));
+/** Via le sezioni di un solido (e le sue zone): in Revit si fa coi triangoli. */
+function dropBands(t, k) {
+  if (t.bands) delete t.bands[k];
+  if (t.bandCuts) delete t.bandCuts[k];
 }
 
 /* ---- tagli nelle tavole (0.18, scelte dell'utente): sezioni e finche dentro il tratto escluso tolte, una sezione su ogni
@@ -4572,7 +4673,7 @@ export function sliceAreas(sweep, axis, p, { reach = 80 } = {}) {
       const L2 = loops.filter((l) => l.g.every((g) => Math.abs(g) < reach)).map((l) => l.g.map((g, i) => [g, l.xyz[3 * i + 2]]));
       let a = 0;
       for (const r of nestLoops(L2)) a += r.area;
-      const key = k === "fill" && t.stype !== "ditch" ? "backfill" : k;
+      const key = k === "fill" && t.stype !== "ditch" ? "backfill" : k === "lining" && isMcs(t) ? "lining_mcs" : k;
       if (a > 0) A[key] = (A[key] || 0) + a;
     }
   }

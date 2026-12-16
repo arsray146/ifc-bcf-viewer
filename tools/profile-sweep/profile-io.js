@@ -944,7 +944,7 @@ export function ifcDitch(job) {
     const qs = list.map(([t, n, v]) => e(`${t}(${S(n)},$,$,${R(v, 4)},$)`));
     e(`IFCRELDEFINESBYPROPERTIES(${G()},${oh},$,$,(${target}),${e(`IFCELEMENTQUANTITY(${G()},${oh},${S(name)},$,$,(${qs.join(",")}))`)})`);
   };
-  const courses = [], pipes = [], slabs = [], mixes = [], backs = [];
+  const courses = [], pipes = [], slabs = [], mixes = [], backs = [], mcsCourses = [];
   // tubo in trincea: colore e materiale del tubo per catalogo, uno stile per strato (creati solo se servono)
   const pipeMats = [], layerMats = {}, styles = {};
   const once = (k, make) => styles[k] || (styles[k] = make());
@@ -952,6 +952,7 @@ export function ifcDitch(job) {
   const LAYER_RGB = { bed: [0.86, 0.8, 0.6], surround: [0.9, 0.85, 0.68], cover: [0.82, 0.76, 0.58], fill: [0.78, 0.68, 0.48], restore: [0.3, 0.3, 0.3] };
   const pipeStyle = (mat) => once("pipe:" + mat, () => style(PIPE_RGB[mat] || [0.6, 0.6, 0.6], lb.pipe || "tubo"));
   const layerStyle = (k) => once("layer:" + k, () => style(LAYER_RGB[k], k, k === "restore" ? 0 : 0.4));
+  const stMcs = () => once("mcs", () => style([0.56, 0.54, 0.5], lb.mcsMat || "Misto cemento-sassi"));   // rivestimento del fosso (0.25)
   const bridges = new Map();
   const bridgeOf = (w, part) => {
     const key = (w.name || "") + "\u0000" + part.bridge.id;
@@ -1045,8 +1046,10 @@ export function ifcDitch(job) {
       }
       continue;
     }
-    const c = e(`IFCCOURSE(${G()},${oh},${S(part.name + " - " + (lb.lining || "rivestimento"))},$,$,${here()},${shape(part.mesh.lining, stLin)},$,.PROTECTION.)`);
-    courses.push(c); put(c);
+    // rivestimento in misto cemento-sassi (0.25, sec.mat): stesso IfcCourse, il suo colore e il suo materiale
+    const mcs = sec.mat === "mcs";
+    const c = e(`IFCCOURSE(${G()},${oh},${S(part.name + " - " + (lb.lining || "rivestimento"))},$,$,${here()},${shape(part.mesh.lining, mcs ? stMcs() : stLin)},$,.PROTECTION.)`);
+    (mcs ? mcsCourses : courses).push(c); put(c);
     ps(c, "lining");
     qto(c, "Qto_CourseBaseQuantities", [["IFCQUANTITYLENGTH", "Length", part.length], ["IFCQUANTITYLENGTH", "Thickness", sec.t], ["IFCQUANTITYVOLUME", "Volume", part.vol.lining]]);
     if (part.vol.cut > 0.01 && part.mesh.cut.index.length) {
@@ -1065,6 +1068,7 @@ export function ifcDitch(job) {
   if (courses.length || pipes.length) e(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${[...courses, ...pipes].join(",")}),${e(`IFCMATERIAL(${S(lb.concrete || "Calcestruzzo")},$,'Concrete')`)})`);   // solo se c'è calcestruzzo
   const mat = (list, name, cat) => { if (list.length) e(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${list.join(",")}),${e(`IFCMATERIAL(${S(name)},$,${S(cat)})`)})`); };
   mat(slabs, lb.leanMat || "Calcestruzzo magro", "Concrete");
+  mat(mcsCourses, lb.mcsMat || "Misto cemento-sassi", "Concrete");
   mat(mixes, lb.mixMat || "Misto cementato", "Soil");
   mat(backs, lb.backMat || "Materiale per rilevato stradale", "Soil");
   const byName = new Map();

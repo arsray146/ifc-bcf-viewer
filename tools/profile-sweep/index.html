@@ -809,7 +809,7 @@ const I18N = {
     "if.B": "Larghezza interna", "if.H": "Altezza interna", "if.tw": "Spessore pareti", "if.ts": "Spessore soletta", "if.tm": "Spessore magrone", "if.backSlope": "Scarpa del rinterro",
     "if.hw": "Muro di testa", "if.key": "Dente", "if.ref": "Linea del profilo", "if.refInvert": "Fondo interno", "if.refTop": "Cielo", "if.refBase": "Piano di posa", "if.drop": "Salto", "if.volume": "Volume calcestruzzo",
     "t.squared": "{n} lato quasi verticale del profilo reso salto verticale.",
-    "sx.b": "Fondo", "sx.h": "Altezza", "sx.m": "Sponde", "sx.t": "Spessore cls", "sx.berm": "Banchina", "sx.cut": "Scarpa sterro", "sx.fill": "Scarpa riporto", "sx.step": "Passo sezioni",
+    "sx.b": "Fondo", "sx.h": "Altezza", "sx.m": "Sponde", "sx.t": "Spessore", "sx.lmat": "Materiale", "lm.cls": "Cls", "lm.mcs": "Misto cemento-sassi", "sx.berm": "Banchina", "sx.cut": "Scarpa sterro", "sx.fill": "Scarpa riporto", "sx.step": "Passo sezioni",
     "sx.ref": "La linea di progetto del profilo è lo scorrimento (fondo interno del fosso).",
     "sx.slopeHelp": "Sponde e scarpe come orizzontale/verticale (3/2 = 1,5). La banchina parte dal bordo esterno del rivestimento.",
     "sx.hwD": "Muretto ai salti",
@@ -1118,7 +1118,7 @@ const I18N = {
     "if.B": "Inner width", "if.H": "Inner height", "if.tw": "Wall thickness", "if.ts": "Base slab thickness", "if.tm": "Blinding thickness", "if.backSlope": "Backfill slope",
     "if.hw": "Head wall", "if.key": "Toe key", "if.ref": "Profile line", "if.refInvert": "Inner bottom", "if.refTop": "Wall top", "if.refBase": "Formation level", "if.drop": "Drop", "if.volume": "Concrete volume",
     "t.squared": "{n} nearly vertical side of the profile made a vertical drop.",
-    "sx.b": "Bottom", "sx.h": "Depth", "sx.m": "Side slopes", "sx.t": "Lining", "sx.berm": "Berm", "sx.cut": "Cut slope", "sx.fill": "Fill slope", "sx.step": "Spacing",
+    "sx.b": "Bottom", "sx.h": "Depth", "sx.m": "Side slopes", "sx.t": "Thickness", "sx.lmat": "Material", "lm.cls": "Concrete", "lm.mcs": "Cement-stone mix", "sx.berm": "Berm", "sx.cut": "Cut slope", "sx.fill": "Fill slope", "sx.step": "Spacing",
     "sx.ref": "The design line of the profile is the invert (inner bottom of the ditch).",
     "sx.slopeHelp": "Side and earth slopes as horizontal/vertical (3/2 = 1.5). The berm starts at the outer edge of the lining.",
     "sx.hwD": "Drop wall",
@@ -1282,12 +1282,12 @@ const I18N = {
    ========================================================================= */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import * as C from "./profile-core.js?v=0.24.0";
-import * as IO from "./profile-io.js?v=0.24.0";
+import * as C from "./profile-core.js?v=0.25.0";
+import * as IO from "./profile-io.js?v=0.25.0";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 import * as RB from "../common/revit-bridge.js?v=1.6.0";
 
-const TOOL_VERSION = "0.24.0";
+const TOOL_VERSION = "0.25.0";
 /* il triangolatore dei tappi dei tagli (0.18): earcut di three.js, passato al motore (che resta senza import) */
 const TRI = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(([x, y]) => new THREE.Vector2(x, y)), h.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y))));
 const $ = (id) => document.getElementById(id);
@@ -1356,6 +1356,16 @@ function solidsOf(w) {
   for (const t of typesOf(w)) for (const x of solidsOfType(t)) if (!seen.has(x.k)) { seen.add(x.k); out.push(x); }
   return out;
 }
+/* misto cemento-sassi (0.25, scelta dell'utente del 2026-12-16): il rivestimento del fosso col suo nome (albero, Revit, .3dm),
+   i volumi del tratto con la sua colonna (computo, CSV) e la colonna accanto a quella del cls, al suo posto se nessun tratto è in cls */
+const solidLabel = (s, p) => (s.k === "lining" && C.isMcs(p) ? tr("lm.mcs") : s.l());
+const volOut = (p) => (C.isMcs(p) ? { ...p.vol, lining: 0, lining_mcs: p.vol.lining || 0 } : p.vol);
+function mcsCol(sol, parts) {
+  if (!parts.some((t) => C.isMcs(t))) return;
+  const i = sol.findIndex((x) => x.k === "lining"), col = { k: "lining_mcs", l: () => tr("lm.mcs") };
+  const cls = parts.some((t) => !C.isMcs(t) && (t.vol.lining || 0) > 0);
+  if (i < 0) sol.unshift(col); else sol.splice(cls ? i + 1 : i, cls ? 0 : 1, col);
+}
 /* la sezione in modifica nel pannello: quella dell'opera o una riga da/a (0.9) */
 const secRow = () => (W.secSel != null && W.secs ? W.secs.find((r) => r.id === W.secSel) || null : null);
 const secTarget = () => secRow() || W;
@@ -1368,7 +1378,7 @@ const pipeMatName = (m) => (m === "pvc" ? tr("pm.pvc") : m === "pe" ? tr("pm.pe"
 /* una sezione in breve coi numeri (CSV, albero, computo, raccordi) */
 function secLabel(t, P) {
   if (t === "pipe") return pipeMatName(P.mat) + " DN " + Math.round(P.dn);
-  return typeShort(t) + " " + (t === "ditch" ? nf(P.b) + " × " + nf(P.h) : nf(P.B) + " × " + nf(P.H));
+  return typeShort(t) + " " + (t === "ditch" ? nf(P.b) + " × " + nf(P.h) + (P.mat === "mcs" ? " · " + tr("lm.mcs") : "") : nf(P.B) + " × " + nf(P.H));
 }
 /* tavole (0.16): righe della chitarra nell'ordine del riferimento dell'utente (chiavi di IO.GUITAR_ROWS), scarto dei
    punti del terreno (m) e distanza minima fra le colonne (m) */
@@ -2249,6 +2259,8 @@ function themeColors() {
   mats.mark.color.set(light ? 0x2f6fbf : 0x5b9be0);
   mats.lining = mats.lining || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mats.lining.color.set(light ? 0xb9bcb4 : 0xc9ccc4);
+  mats.liningMcs = mats.liningMcs || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });   // misto cemento-sassi (0.25)
+  mats.liningMcs.color.set(light ? 0x8e8a80 : 0xa29e94);
   mats.lean = mats.lean || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mats.lean.color.set(light ? 0xd9dacf : 0xe2e3d8);
   mats.mix = mats.mix || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -2375,7 +2387,7 @@ function buildScene() {
       for (const s of solidsOf(w)) {
         const m = part.mesh[s.k];
         if (!ly[s.k] || !m || !m.index.length || !shown(P + ":" + s.k)) continue;
-        const mat = s.k === "pipe" ? mats["pipe_" + (part.P || w.pipe).mat] || mats.pipe_manual : mats[s.k];
+        const mat = s.k === "pipe" ? mats["pipe_" + (part.P || w.pipe).mat] || mats.pipe_manual : s.k === "lining" && C.isMcs(part) ? mats.liningMcs : mats[s.k];
         tag(addMesh(m, mat, off, { edges: !!s.e }), P + ":" + s.k);
       }
       if (part.mesh.void && part.mesh.void.index.length && shown(P + ":void")) tag(addMesh(part.mesh.void, mats.void, off), P + ":void");   // ponte (0.15)
@@ -5269,6 +5281,8 @@ function renderSection() {
   h += `<p class="help">${esc(tr("sx.soon"))}</p>`;
   if (t === "pipe") { renderPipeSection(B, h, tg); return; }
   if (!ch) {
+    // il materiale del rivestimento (0.25): cls o misto cemento-sassi, stessa forma
+    h += `<div class="row"><span class="lbl">${esc(tr("sx.lmat"))}</span><div class="chips">${C.LINING_MATS.map((m) => `<button class="chip${(d.mat || "cls") === m ? " on" : ""}" data-lm="${m}">${esc(m === "mcs" ? tr("lm.mcs") : tr("lm.cls"))}</button>`).join("")}</div></div>`;
     h += `<div class="pgrid">` + fld("b", tr("sx.b"), "m", 0.01) + fld("h", tr("sx.h"), "m", 0.01) + fld("m", tr("sx.m"), "o/v", 0) + fld("t", tr("sx.t"), "m", 0.001)
       + fld("berm", tr("sx.berm"), "m", 0) + fld("step", tr("sx.step"), "m", 0.1) + fld("cut", tr("sx.cut"), "o/v", 0.01) + fld("fill", tr("sx.fill"), "o/v", 0.01) + `</div>`;
     h += `<p class="help">${esc(tr("sx.slopeHelp"))} ${esc(tr("sx.ref"))}</p>`;
@@ -5303,6 +5317,7 @@ function renderSection() {
   wireSecRows(B, later);
   wireType(B, later, tg);
   B.querySelectorAll(".chip[data-ref]").forEach((el) => el.addEventListener("click", () => { d.ref = el.dataset.ref; later(false); }));
+  B.querySelectorAll(".chip[data-lm]").forEach((el) => el.addEventListener("click", () => { if (d.mat === el.dataset.lm) return; d.mat = el.dataset.lm; later(false); }));
   drawSection(PV.hover);
 }
 const sectionLaterFn = () => (full) => { busy(tr("busy.sweep")); setTimeout(() => { if (full) rebuildProfile(); recompute(); busy(""); scheduleSave(); }, 20); };
@@ -5549,18 +5564,20 @@ function renderQty() {
   // il tubo si conta a metri nella colonna della lunghezza; il ripristino solo se c'è)
   const ch = W.stype === "channel" || W.stype === "box", pi = isPipe(W), mixed = W.secs && W.secs.length > 0;
   const sol = solidsOf(W).filter((x) => x.k !== "pipe" && (!(x.k === "restore" || x.k === "emb") || D.parts.some((t) => t.vol[x.k] > 0.001)));
+  mcsCol(sol, D.parts);
   const cols = sol.map((x) => x.k), heads = sol.map((x) => x.l());
   const tot = { length: 0 };
   for (const k of cols) tot[k] = 0;
   const cells = (v) => cols.map((k) => `<td>${nf(v[k] || 0, 1)}</td>`).join("");
   let h = `<table class="qt${cols.length > 3 ? " wide" : ""}"><tr><th>${esc(tr("cm.part"))}</th><th>${esc(tr("cm.len"))}</th>${heads.map((x) => `<th title="${esc(x)}">${esc(x)}</th>`).join("")}</tr>`;
   for (const pt of D.parts) {
+    const pv = volOut(pt);
     tot.length += pt.length;
-    for (const k of cols) tot[k] += pt.vol[k] || 0;
+    for (const k of cols) tot[k] += pv[k] || 0;
     const drop = pt.drops && pt.drops.length ? " · " + tr("cm.drop", { d: nf(pt.drops[0].dz) }) : "";
     const sec = mixed && pt.P ? " · " + secLabel(pt.stype, pt.P) + (pt.blends && pt.blends.length ? " · " + tr("cm.blend") : "") : "";
     const brg = pt.bridge != null ? " · " + tr("br.tag") : "";
-    h += `<tr><td>${esc(tr("cm.partName", { n: pt.k }))}<span class="rng">${prog(pt.p0, 0)} – ${prog(pt.p1, 0)}${esc(drop)}${esc(sec)}${esc(brg)}</span></td><td>${nf(pt.length, 1)}</td>${cells(pt.vol)}</tr>`;
+    h += `<tr><td>${esc(tr("cm.partName", { n: pt.k }))}<span class="rng">${prog(pt.p0, 0)} – ${prog(pt.p1, 0)}${esc(drop)}${esc(sec)}${esc(brg)}</span></td><td>${nf(pt.length, 1)}</td>${cells(pv)}</tr>`;
   }
   if (D.parts.length > 1) h += `<tr class="tot"><td>${esc(tr("cm.total"))}</td><td>${nf(tot.length, 1)}</td>${cells(tot)}</tr>`;
   const step = S.fast ? Math.max(FAST_STEP, W[W.stype].step) : W[W.stype].step;
@@ -5568,11 +5585,11 @@ function renderQty() {
   if (S.fast) h += `<p class="note warn">${esc(tr("cm.fastOn"))}</p>`;
   const on = exported();
   if (S.works.length > 1 && on.length) {                 // le opere che escono nell'IFC e nel CSV (quelle accese nell'albero)
-    const all = { lining: 0, lean: 0, mix: 0, cut: 0, fill: 0 };
-    for (const w of on) for (const p of derivedOf(w).parts) for (const k in all) all[k] += p.vol[k] || 0;
+    const all = { lining: 0, lining_mcs: 0, lean: 0, mix: 0, cut: 0, fill: 0 };
+    for (const w of on) for (const p of derivedOf(w).parts) { const pv = volOut(p); for (const k in all) all[k] += pv[k] || 0; }
     const anyCh = on.some((w) => hasType(w, "channel", "box")), v = { l: nf(all.lining, 1), m: nf(all.lean, 1), x: nf(all.mix, 1), c: nf(all.cut, 1), f: nf(all.fill, 1) };
     const label = on.length === S.works.length ? tr("cm.all", { n: S.works.length }) : tr("cm.allOn", { n: on.length, m: S.works.length });
-    h += kv(label, esc(anyCh ? tr("cm.allVc", v) : tr("cm.allV", v)));
+    h += kv(label, esc((anyCh ? tr("cm.allVc", v) : tr("cm.allV", v)) + (all.lining_mcs > 0.001 ? " · " + tr("lm.mcs").toLowerCase() + " " + nf(all.lining_mcs, 1) + " m³" : "")));
   }
   const miss = D.parts.reduce((a, b) => a + b.miss, 0);
   if (hasType(W, "pipe") && D.parts.some((t) => t.shore > 0.01)) h += kv(tr("sx.pShore"), esc(nf(D.parts.reduce((a, t) => a + t.shore, 0), 1) + " m²"), "warn");
@@ -5832,7 +5849,7 @@ function renderTree() {
       for (const s of solidsOfType(p.stype || w.stype)) {
         const v = p.vol[s.k] || 0;
         if (s.k === "pipe") leaf("pipe", s.l(), "DN " + Math.round((p.P || w.pipe).dn) + " · " + nf(p.length, 1) + " m");     // il tubo si conta a metri
-        else if (s.k === "lining" || v > 0.01) leaf(s.k, s.l(), nf(v, 1) + " m³");
+        else if (s.k === "lining" || v > 0.01) leaf(s.k, solidLabel(s, p), nf(v, 1) + " m³");
       }
       if (p.mesh && p.mesh.void) leaf("void", tr("br.voidL"), nf(p.vol.void || 0, 1) + " m³");
     }
@@ -6022,7 +6039,7 @@ function exportDXF() {
    progetto, righe scelte nel pannello. Secondo passo: le sezioni correnti nello stesso file, sotto il profilo */
 const SC_KIND = { up: () => tr("sc.kUp"), down: () => tr("sc.kDown"), before: () => tr("sc.kBefore"), after: () => tr("sc.kAfter"),
   bridge0: () => tr("sc.kBr0"), bridge1: () => tr("sc.kBr1"), vertex: () => tr("sc.kVertex"), trim: () => tr("tg.kTrim") };
-const SC_AREA = { cut: () => tr("cm.cut"), fill: () => tr("cm.fill"), backfill: () => tr("cm.backfill"), lining: () => tr("cm.lining"), lean: () => tr("cm.lean"), mix: () => tr("cm.mix"),
+const SC_AREA = { cut: () => tr("cm.cut"), fill: () => tr("cm.fill"), backfill: () => tr("cm.backfill"), lining: () => tr("cm.lining"), lining_mcs: () => tr("lm.mcs"), lean: () => tr("cm.lean"), mix: () => tr("cm.mix"),
   pipe: () => tr("cm.pipe"), bed: () => tr("cm.bed"), surround: () => tr("cm.surround"), cover: () => tr("cm.cover"), restore: () => tr("cm.restore"), emb: () => tr("cm.emb") };
 /* le righe del tabulato senza disegno (0.17): capi dei ponti, cambi di sezione netti, zone dei salti (C.earthSheet) */
 const TB_KIND = { brStart: () => tr("tb.kBrS"), brEnd: () => tr("tb.kBrE"), join: () => tr("tb.kJoin"), zWedge: () => tr("tb.kWedge"), zFace: () => tr("tb.kFace"), zDrop: () => tr("tb.kDrop"),
@@ -6113,7 +6130,7 @@ function exportIFC() {
 /* i nomi nell'IFC (entità, materiali, proprietà del modello Pset di partenza) nella lingua della pagina */
 function ifcLabels() {
   return {
-    site: tr("if.site"), terrain: tr("if.terrain"), lining: tr("if.lining"), cut: tr("if.cut"), fill: tr("if.fill"), concrete: tr("if.concrete"), work: tr("if.work"),
+    site: tr("if.site"), terrain: tr("if.terrain"), lining: tr("if.lining"), cut: tr("if.cut"), fill: tr("if.fill"), concrete: tr("if.concrete"), mcsMat: tr("lm.mcs"), work: tr("if.work"),
     p0: tr("if.p0"), p1: tr("if.p1"), length: tr("if.length"), section: tr("if.section"), sectionName: tr("sx.ditch"),
     b: tr("if.b"), h: tr("if.h"), m: tr("if.m"), t: tr("if.t"), berm: tr("if.berm"), cutSlope: tr("if.cutSlope"), fillSlope: tr("if.fillSlope"),
     channelName: tr("if.channelName"), channel: tr("if.channel"), lean: tr("if.lean"), leanType: tr("if.leanType"), mix: tr("if.mix"), backfill: tr("if.backfill"),
@@ -6267,7 +6284,7 @@ $("psIn").addEventListener("change", async (e) => {
 });
 /* Rhino .3dm (0.8): rhino3dm del Terrain Sculptor caricato al primo uso (WASM 2,6 MB, già sul sito);
    le opere accese, col loro asse e un oggetto per tratto e classe, e i DTM accesi nell'albero */
-const RGB3DM = { lining: [178, 178, 170], lean: [217, 218, 207], mix: [168, 157, 134], cut: [194, 149, 96], fill: [111, 154, 58], bed: [217, 196, 138],
+const RGB3DM = { lining: [178, 178, 170], lining_mcs: [142, 138, 128], lean: [217, 218, 207], mix: [168, 157, 134], cut: [194, 149, 96], fill: [111, 154, 58], bed: [217, 196, 138],
   surround: [230, 214, 163], cover: [205, 184, 126], restore: [85, 88, 90], emb: [163, 157, 88],
   pipe_pvc: [184, 98, 47], pipe_pe: [58, 58, 58], pipe_cls: [176, 178, 170], pipe_ghisa: [75, 79, 87], pipe_acciaio: [115, 128, 143], pipe_manual: [140, 143, 136] };
 let rhinoP = null;
@@ -6282,10 +6299,13 @@ async function export3dm() {
     await new Promise((r) => setTimeout(r, 30));                 // il testo del pulsante si vede prima del lavoro
     const works = ws.map((x) => ({
       name: x.name, rgb: [191, 215, 48], axis: x.ax3.pts,
-      classes: x.solids.map((c) => ({
-        key: c.k, label: c.l(), rgb: c.k === "pipe" ? RGB3DM["pipe_" + ((x.parts.find((p) => p.stype === "pipe") || {}).P || x.section).mat] || RGB3DM.pipe_manual : RGB3DM[c.k],
-        objects: x.parts.map((p) => ({ name: `${x.name} - ${p.name} - ${c.l()}`, mesh: p.mesh[c.k] })),
-      })).concat(x.parts.some((p) => p.mesh.void) ? [{ key: "void", label: tr("br.voidL"), rgb: [91, 155, 224],
+      classes: x.solids.flatMap((c) => {
+        const one = (key, label, rgb, parts) => ({ key, label, rgb, objects: parts.map((p) => ({ name: `${x.name} - ${p.name} - ${label}`, mesh: p.mesh[c.k] })) });
+        const rgb = c.k === "pipe" ? RGB3DM["pipe_" + ((x.parts.find((p) => p.stype === "pipe") || {}).P || x.section).mat] || RGB3DM.pipe_manual : RGB3DM[c.k];
+        if (c.k !== "lining" || !x.parts.some((p) => C.isMcs(p))) return [one(c.k, c.l(), rgb, x.parts)];
+        // misto cemento-sassi (0.25): un livello suo
+        return [one(c.k, c.l(), rgb, x.parts.filter((p) => !C.isMcs(p))), one("lining_mcs", tr("lm.mcs"), RGB3DM.lining_mcs, x.parts.filter((p) => C.isMcs(p)))];
+      }).concat(x.parts.some((p) => p.mesh.void) ? [{ key: "void", label: tr("br.voidL"), rgb: [91, 155, 224],
         objects: x.parts.filter((p) => p.mesh.void).map((p) => ({ name: `${x.name} - ${p.name} - ${tr("br.voidL")}`, mesh: p.mesh.void })) }] : []),
     }));
     const dtm = S.dtms.filter((t) => shown("dtm:" + t.name)).map((t) => ({ name: t.name, positions: t.points, index: t.faces }));
@@ -6304,13 +6324,16 @@ function exportCSV() {
   const comma = LANG !== "en", many = ws.length > 1, allBack = ws.every((x) => !x.types.includes("ditch")), anyPipe = ws.some((x) => x.types.includes("pipe")), sec = ws.some((x) => x.mixed);
   // le colonne dei solidi delle opere in uscita (il «riporto» del fosso e il «rinterro» di canale e tubo stanno nella stessa
   // colonna); col tubo anche le pareti da blindare, in m²; il ripristino solo se c'è
-  const VH = { lining: () => tr("cm.lining"), lean: () => tr("cm.lean"), mix: () => tr("cm.mix"), bed: () => tr("cm.bed"), surround: () => tr("cm.surround"),
+  const VH = { lining: () => tr("cm.lining"), lining_mcs: () => tr("lm.mcs"), lean: () => tr("cm.lean"), mix: () => tr("cm.mix"), bed: () => tr("cm.bed"), surround: () => tr("cm.surround"),
     cover: () => tr("cm.cover"), cut: () => tr("cm.cut"), fill: () => (allBack ? tr("cm.backfill") : tr("cm.fill")), restore: () => tr("cm.restore"), emb: () => tr("cm.emb") };
   const have = new Set(ws.flatMap((x) => x.solids.map((o) => o.k)));
+  // misto cemento-sassi (0.25): la sua colonna; quella del cls solo se qualche tratto ce l'ha
+  const allP = ws.flatMap((x) => x.parts);
+  if (allP.some((t) => C.isMcs(t))) { have.add("lining_mcs"); if (!allP.some((t) => !C.isMcs(t) && (t.vol.lining || 0) > 0)) have.delete("lining"); }
   const cols = Object.keys(VH).filter((k) => have.has(k) && (!(k === "restore" || k === "emb") || ws.some((x) => x.parts.some((t) => t.vol[k] > 0.001))));
   const head = [...(many ? [tr("cm.work")] : []), tr("cm.part"), ...(sec ? [tr("cm.sec")] : []), tr("cm.from") + " (m)", tr("cm.to") + " (m)", tr("cm.len") + " (m)", ...cols.map((k) => VH[k]() + " (m³)")];
   if (anyPipe) { cols.push("shore"); head.push(tr("sx.pShore") + " (m²)"); }
-  const parts = ws.flatMap((x) => x.parts.map((t) => ({ ...t, vol: { ...t.vol, shore: t.shore || 0 } })));
+  const parts = ws.flatMap((x) => x.parts.map((t) => ({ ...t, vol: { ...volOut(t), shore: t.shore || 0 } })));
   download(fileBase() + " - " + tr("cm.title").toLowerCase() + ".csv", IO.ditchCSV(parts, { head, total: tr("cm.total"), comma, work: many, cols, sec }), "text/csv");
 }
 
@@ -7012,12 +7035,13 @@ $("rvPrev").addEventListener("click", revitPreviewToggle);
    materiale per classe coi colori della vista 3D, nome «opera · Tratto k · classe», Commenti con le progressive. Le
    maglie si rifanno al passo scelto (C.workSweep come rebuildDitch, senza toccare la vista); i solidi civili portano
    anche le loro sezioni a ogni stazione (part.bands): Revit li rifà raccordando le sezioni, con gli spigoli veri
-   («c'è modo di mantenere gli edge dei profili?»), e tiene i triangoli come riserva. Ripetuto: gli stessi oggetti
+   («c'è modo di mantenere gli edge dei profili?»), e tiene i triangoli come riserva; anche quelli ritagliati dai tagli (0.25:
+   prima andavano coi triangoli, «tutta smussata»), con la zona che l'add-in toglie (rvBands). Ripetuto: gli stessi oggetti
    aggiornati; quelli già in Revit e ora spenti restano come sono (keep = tutti i solidi del progetto: per l'add-in
    «non più nel progetto» solo quelli che non ci sono più). Modello senza coordinate condivise: l'add-in propone
    l'origine, qui si conferma */
 const RV_MAT = {
-  lining: ["#b9bcb4", 1], lean: ["#d9dacf", 1], mix: ["#9c917c", 1], cut: ["#a8743f", 0.22], fill: ["#6f9a3a", 1], bed: ["#cdb779", 0.55],
+  lining: ["#b9bcb4", 1], lining_mcs: ["#8e8a80", 1], lean: ["#d9dacf", 1], mix: ["#9c917c", 1], cut: ["#a8743f", 0.22], fill: ["#6f9a3a", 1], bed: ["#cdb779", 0.55],
   surround: ["#d9c99a", 0.55], cover: ["#c2ab72", 0.55], emb: ["#8f8a4a", 1], restore: ["#55585a", 1], void: ["#4f8fd6", 0.28],
   pipe_pvc: ["#b8622f", 1], pipe_pe: ["#3a3a3a", 1], pipe_cls: ["#b0b2aa", 1], pipe_ghisa: ["#4b4f57", 1], pipe_acciaio: ["#73808f", 1], pipe_manual: ["#8c8f88", 1],
 };
@@ -7037,37 +7061,84 @@ function rvSweep(w, minStep) {
 function rvPartSolids(w, part) {
   const P = "w" + w.id + ":t" + part.k, ly = S.view.layers, has = (m) => !!(m && m.index && m.index.length);
   if (!part.mesh || part.gone || !shown("w" + w.id) || !shown(P)) return [];
-  const list = solidsOf(w).filter((x) => ly[x.k] && shown(P + ":" + x.k) && has(part.mesh[x.k])).map((x) => ({ k: x.k, label: x.l() }));
+  const list = solidsOf(w).filter((x) => ly[x.k] && shown(P + ":" + x.k) && has(part.mesh[x.k])).map((x) => ({ k: x.k, label: solidLabel(x, part) }));
   if (has(part.mesh.void) && shown(P + ":void")) list.push({ k: "void", label: tr("if.bridgeSpaceType") });
   return list;
 }
-/* le sezioni di un solido civile (part.bands[k]: gruppi di anelli consecutivi coi punti nello stesso ordine) →
-   [{ n anelli, m punti, pos: float32 attorno all'origine dell'opera, base64 }] */
-const rvBands = (bs) => (bs || []).filter((rings) => rings.length >= 2 && rings[0].length >= 3 && rings.every((r) => r.length === rings[0].length)).map((rings) => {
-  const n = rings.length, m = rings[0].length, f = new Float32Array(n * m * 3);
-  rings.forEach((r, i) => r.forEach((p, j) => f.set(p, 3 * (i * m + j))));
-  return { n, m, pos: RB.toB64(new Uint8Array(f.buffer)) };
-});
+/* le sezioni di un solido civile (part.bands[k]: gruppi di anelli consecutivi coi punti nello stesso ordine) per shapes.place →
+   { bands: [{ n anelli, m punti, pos: float32 attorno all'origine dell'opera, base64, alt? }], tails: [mesh] } o null.
+   Tagli (0.25, prova dell'utente: il tratto tagliato in Revit «tutta smussata»): i gruppi con zone (part.bandCuts[k][gruppo],
+   C.trimParts) passano da C.bandSplit — sezioni per i raccordi che il taglio non tocca, pezzi chiusi di triangoli ritagliati
+   qui (anche dalle pareti a spezzata) vicino al taglio (tails). I gruppi piccoli (muretti e muri di testa ai salti, fino a
+   RV_ALT anelli) portano anche i loro triangoli (alt): se Revit non li raccorda (anelli che si incrociano, tratto 18
+   dell'inalveazione) l'add-in usa quelli per il gruppo invece di fare coi triangoli tutto l'oggetto. Tutte e due le cose solo
+   con l'add-in che le sa fare («shapes.tails» in ops, 0.11.0): con uno più vecchio un gruppo con zone → null, il solido coi
+   triangoli come prima.
+   Con «shapes.zones» (prova dell'utente del 2026-12-16 dopo i pezzi ai tagli: «ci sono parti senza spigoli» — i pezzi tagliati
+   qui avevano lati di 1 mm e buchi, Revit non ne faceva un solido e li disegnava lisci) i raccordi tagliati vanno anche loro
+   come sezioni, con le zone (zones: per zona le quote z e le pareti, piani pl [x, y, nx, ny] con la normale verso la zona o
+   poligoni poly [x, y, …] della parte dentro la zona, attorno all'origine): Revit li raccorda e li taglia lui; i triangoli
+   ritagliati qui restano di riserva (alt) */
+const RV_ALT = 6;
+const rvMeshB64 = (m) => (RB.meshChunks(m.positions, null, m.index).get("#bbbbbb") || []).map((c) => ({ pos: RB.toB64(new Uint8Array(c.pos.buffer)), idx: RB.toB64(new Uint8Array(c.idx.buffer)) }));
+function rvZone(z, rings, O) {
+  let z0 = Infinity, z1 = -Infinity;
+  for (const r of rings) for (const p of r) { z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  const walls = z.planes.map((q) => {
+    if (!q.poly) return { pl: [q.x - O.x, q.y - O.y, q.nx, q.ny] };
+    const R = C.wallRegion(q, { O });
+    return R && { poly: R.flat() };
+  });
+  return walls.every(Boolean) ? { z: [z0 - 1, z1 + 1], walls } : null;
+}
+function rvBands(bs, cuts, O, can, cz) {
+  const bands = [], tails = [];
+  const one = (rings) => {
+    const n = rings.length, m = rings[0].length, f = new Float32Array(n * m * 3);
+    rings.forEach((r, i) => r.forEach((p, j) => f.set(p, 3 * (i * m + j))));
+    const b = { n, m, pos: RB.toB64(new Uint8Array(f.buffer)) };
+    if (can && n <= RV_ALT) b.alt = rvMeshB64(C.bandMesh(rings));
+    return b;
+  };
+  for (const [g, rings] of (bs || []).entries()) {
+    if (!(rings.length >= 2 && rings[0].length >= 3 && rings.every((r) => r.length === rings[0].length))) continue;
+    const zs = (cuts && cuts[g]) || [];
+    if (!zs.length) { bands.push(one(rings)); continue; }
+    if (!can) return null;
+    const sp = C.bandSplit(rings, zs, { O, tri: TRI });
+    for (const r of sp.groups) bands.push(one(r));
+    for (const c of sp.cut) {
+      const zones = cz ? c.zones.map((z) => rvZone(z, c.rings, O)) : null;
+      if (!zones || !zones.every(Boolean)) { tails.push(c.mesh); continue; }
+      bands.push({ ...one(c.rings), zones, alt: rvMeshB64(c.mesh) });
+    }
+  }
+  return { bands, tails };
+}
 /* gli oggetti per shapes.place */
 function revitShapeItems(minStep) {
   const items = [];
   let triangles = 0, banded = 0;
+  const can = !!REVIT && RB.can(REVIT, "shapes.tails");   // add-in 0.11.0: pezzi ai tagli e triangoli dei gruppi piccoli
+  const cz = can && RB.can(REVIT, "shapes.zones");        // e i raccordi tagliati da Revit
   for (const w of exported()) {
     const r = rvSweep(w, minStep);
     if (!r) continue;
     for (const part of r.parts) for (const x of rvPartSolids(w, part)) {
       const m = part.mesh[x.k];
-      const pm = x.k === "pipe" ? (part.P || w.pipe).mat : null, mk = pm ? (RV_MAT["pipe_" + pm] ? "pipe_" + pm : "pipe_manual") : x.k, [color, opacity] = RV_MAT[mk] || ["#b9bcb4", 1];
-      const ch = RB.meshChunks(m.positions, null, m.index).get("#bbbbbb") || [];
+      const pm = x.k === "pipe" ? (part.P || w.pipe).mat : null, mk = pm ? (RV_MAT["pipe_" + pm] ? "pipe_" + pm : "pipe_manual") : x.k === "lining" && C.isMcs(part) ? "lining_mcs" : x.k, [color, opacity] = RV_MAT[mk] || ["#b9bcb4", 1];
       triangles += m.index.length / 3;
       const it = {
         id: "w" + w.id + ":t" + part.k + ":" + x.k, name: [w.name, tr("cm.partName", { n: part.k }), x.label].join(" · "), cls: tr("nav.here") + " – " + x.label,
         material: { name: tr("nav.here") + " – " + x.label + (pm ? " " + pipeMatName(pm) : ""), color, opacity }, origin: [r.O.x, r.O.y, 0],
-        chunks: ch.map((c) => ({ pos: RB.toB64(new Uint8Array(c.pos.buffer)), idx: RB.toB64(new Uint8Array(c.idx.buffer)) })),
+        chunks: rvMeshB64(m),
         comments: w.name + " · " + prog(part.p0) + " – " + prog(part.p1),
       };
-      const bs = rvBands(part.bands && part.bands[x.k]);
-      if (bs.length) { it.bands = bs; banded++; }
+      const bt = rvBands(part.bands && part.bands[x.k], part.bandCuts && part.bandCuts[x.k], r.O, can, cz);
+      if (bt && bt.bands.length) {
+        it.bands = bt.bands; banded++;
+        if (bt.tails.length) it.tails = bt.tails.flatMap(rvMeshB64);
+      }
       items.push(it);
     }
   }
