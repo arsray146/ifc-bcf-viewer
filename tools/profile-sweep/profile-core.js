@@ -3349,9 +3349,11 @@ const ringPoly = (r) => [...r.map(([u, l]) => [u, l]), ...r.slice().reverse().ma
  * muri, senza attraversare l'acqua; vuoto se non c'è), design [[u, z]] (i vertici di progetto da sinistra a destra;
  * due di fila alla stessa u = parete verticale), marks [{ key: "inv"|"exc"|"crest"|"toe", u, z }],
  * areas [{ key, a }] (m²), shore (tubo: altezza delle pareti da blindare, le due, m; 0 senza), ext [u sinistra, u destra] (i punti
- * più esterni: cigli, piedi, bordo dell'opera) }.
+ * più esterni: cigli, piedi, bordo dell'opera), slopes [{ side: -1 sinistra | 1 destra, kind: "cut"|"fill", a: [u, z] (dove la scarpa
+ * finita parte dall'opera), b: [u, z] (dove incontra il terreno) }] (0.26: le scarpe della superficie finita per le barbette in pianta;
+ * cut = sale verso il terreno, fill = scende; non le pareti dello scavo che si rinterra) }.
  * Nei tratti a ponte resta la sola opera (niente scavo né terre). lite: senza i campioni del terreno
- * (per l'ingombro in pianta, che vuole solo ext).
+ * (per l'ingombro in pianta, che vuole solo ext e slopes).
  */
 export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.margin, du = 0.1, reach = 50, lite = false }) {
   const w = planAt(axis, Math.min(axis.length, Math.max(0, p)));
@@ -3365,8 +3367,10 @@ export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.m
   const G = (u) => zAt3(w.x + w.ty * u, w.y - w.tx * u);
   const T = (u) => G(u) - zb;
   const A = (pts) => pts.map(([u, v]) => [u, zb + v]);
-  const out = { p, stype, bridge, zP: z, zS: zb, zF: NaN, structure: { polys: [], circles: [] }, strata: [], cut: null, surface: [], design: [], marks: [], areas: [], shore: 0 };
+  const out = { p, stype, bridge, zP: z, zS: zb, zF: NaN, structure: { polys: [], circles: [] }, strata: [], cut: null, surface: [], design: [], marks: [], areas: [], shore: 0, slopes: [] };
   const mark = (key, u, v) => { if (Number.isFinite(v)) out.marks.push({ key, u, z: zb + v }); };
+  // la scarpa finita di un lato (0.26): da (sgn·u0, v0) al punto sul terreno pt (meet); senza scarpa (kind null) o fuori dal DTM niente
+  const slope = (sgn, u0, v0, pt) => { if (pt.ok && pt.kind && Number.isFinite(pt.v)) out.slopes.push({ side: sgn, kind: pt.kind, a: [sgn * u0, zb + v0], b: [pt.u, zb + pt.v] }); };
   let ext = [0, 0];
   if (stype === "channel" || stype === "box") {
     let zone = sh.std;
@@ -3413,6 +3417,7 @@ export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.m
         }
         for (const pt of [cr.EL, cr.ER]) if (pt.kind === "cut" && pt.ok) mark("crest", pt.u, pt.v);
         for (const pt of [cr.L, cr.R]) if (pt.kind === "fill" && pt.ok) mark("toe", pt.u, pt.v);
+        slope(-1, ub, sh.roof ? sh.vTop : H, cr.L); slope(1, ub, sh.roof ? sh.vTop : H, cr.R);
         out.areas.unshift({ key: "cut", a: cr.cut }, { key: "backfill", a: cr.fill });
         ext = [Math.min(ext[0], cr.L.u, cr.EL.u), Math.max(ext[1], cr.R.u, cr.ER.u)];
       } else out.design = A([[-uoT, H], ...inner, [uoT, H]]);
@@ -3440,6 +3445,7 @@ export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.m
           for (let u = Math.ceil(cr.toeL.u / 0.25) * 0.25; u < cr.toeR.u; u += 0.25) us.push(u);
           out.surface = [A([...new Set(us)].sort((a, b) => a - b).map((u) => [u, cr.S(u)]))];
           mark("toe", cr.toeL.u, T(cr.toeL.u)); mark("toe", cr.toeR.u, T(cr.toeR.u));
+          slope(-1, cr.ub, cr.vTop, cr.toeL); slope(1, cr.ub, cr.vTop, cr.toeR);
           out.design = A([[cr.toeL.u, T(cr.toeL.u)], [-cr.ub, cr.S(-cr.ub)], [cr.SL.u, cr.SL.v], [-hw, sh.vF], [hw, sh.vF], [cr.SR.u, cr.SR.v], [cr.ub, cr.S(cr.ub)], [cr.toeR.u, T(cr.toeR.u)]]
             .sort((a, b) => a[0] - b[0]));
         } else out.design = A([[cr.SL.u, cr.SL.v], [-hw, sh.vF], [hw, sh.vF], [cr.SR.u, cr.SR.v]]);
@@ -3467,6 +3473,7 @@ export function crossSection({ axis, prof, map, sweep, zAt3, p, margin = CROSS.m
       out.cut = A(c.D);
       out.design = A([[c.L.u, c.L.v], [-ue, h], ...inner, [ue, h], [c.R.u, c.R.v]]);   // lo spigolo esterno del rivestimento (±uo) no: a 2 mm dal ciglio interno
       for (const pt of [c.L, c.R]) if (pt.ok && pt.kind) mark(pt.kind === "cut" ? "crest" : "toe", pt.u, pt.v);
+      slope(-1, ue, h, c.L); slope(1, ue, h, c.R);
       out.areas.unshift({ key: "cut", a: c.cut }, { key: "fill", a: c.fill });
       ext = [Math.min(ext[0], c.L.u), Math.max(ext[1], c.R.u)];
     }
@@ -3826,6 +3833,101 @@ export function planWork({ axis, sweep, lo, hi, step = 1, tol = 0.01 }) {
   for (const j of sweep.joins || []) for (const p of j.blend && j.h > 0 ? [j.p - j.h, j.p + j.h] : [j.p]) across(p, Math.max(edgesAt(p - 1e-6).out || 0, edgesAt(p + 1e-6).out || 0));
   across(lo, edgesAt(lo).out); across(hi, edgesAt(hi).out);
   return { lines, cross };
+}
+
+/**
+ * Le scarpate finite in pianta con le barbette (0.26, tavole; richiesta dell'utente 2026-12-16: «nella planimetria devo vedere anche
+ * i segni convenzionali delle barbette per scavi e reinterri»). Per lato, dove la superficie finita va in scarpa fino al terreno
+ * (crossSection.slopes: fosso dal bordo della banchina, canale aperto dalla banchina in cima ai muri, scatolare e tubo col rilevato
+ * dal bordo del piano sopra l'opera), il ciglio (lo spigolo alto) e il piede (il basso), a tratti di scavo (la scarpa sale: ciglio
+ * sul terreno, piede sull'opera) e di rilevato (scende: ciglio sull'opera, piede sul terreno); dove si passa dall'uno all'altro la
+ * scarpa si annulla e i due tratti si toccano. Le barbette: trattini dal ciglio verso il piede sul piano della sezione, ogni gap metri
+ * lungo il ciglio (il primo a mezzo passo dal capo), alternati lunghi (fino al piede) e corti (short della scarpa), tolti quelli più
+ * corti di min. Le pareti dello scavo che si rinterra (canale, tubo) no: a lavoro finito non si vedono (restano nell'ingombro). Le
+ * stazioni dell'ingombro; niente scarpe nei ponti né fuori dal DTM; un cambio di tratto spezza; agli spigoli della pianta il
+ * quartabuono (linee sulla bisettrice, trattini tagliati lì); sui tagli linee e trattini si fermano sul piano. Gli stessi argomenti
+ * di planFootprint più gap, short, min (m). Ritorna { cut: { lines, ticks }, fill: { lines, ticks } } in E/N: lines = cigli e piedi
+ * [[[x, y]…]…], ticks = [[[x, y], [x, y]]…] (dal ciglio).
+ */
+export function planSlopes({ axis, prof, map, sweep, zAt3, lo, hi, step = 1, gap = 2, short = 0.5, min = 0.05, tol = 0.02 }) {
+  const out = { cut: { lines: [], ticks: [] }, fill: { lines: [], ticks: [] } };
+  if (!sweep.specAt || !(gap > 0)) return out;
+  const corners = planCorners(axis, lo, hi), zones = (sweep.trims && sweep.trims.zones) || [];
+  const zg = (z, x, y) => Math.min(...z.planes.map((q) => wallSide(q, x, y)));
+  const inZ = (p, x, y) => zones.find((z) => p >= z.w0 && p <= z.w1 && zg(z, x, y) > 0) || null;
+  const pt = (w, u) => [w.x + w.ty * u, w.y - w.tx * u];                             // u a DESTRA
+  const lerp = (a, b, t) => a + (b - a) * t;
+  // un trattino alla progressiva p da u0 (ciglio) a u1: tagliato sulla bisettrice degli spigoli accanto (sul lato interno i trattini
+  // dei due lati si incrocerebbero) e dove entra in una zona esclusa da un taglio; null se non ne resta niente
+  const tick = (p, u0, u1) => {
+    const w = planAt(axis, p);
+    let A = pt(w, u0), B = pt(w, u1);
+    const before = corners.filter((c) => c.s < p).pop(), after = corners.find((c) => c.s > p);
+    for (const c of [before, after]) {
+      if (!c || Math.abs(p - c.s) > Math.max(Math.abs(u0), Math.abs(u1)) * c.t + 1e-9) continue;
+      const g = (q) => (q[0] - c.x) * c.ny - (q[1] - c.y) * c.nx, sg = Math.sign(g([w.x, w.y]));
+      if (!sg) continue;
+      const ga = g(A) * sg, gb = g(B) * sg;
+      if (ga < 0 && gb < 0) return null;
+      if (ga < 0) A = [lerp(A[0], B[0], ga / (ga - gb)), lerp(A[1], B[1], ga / (ga - gb))];
+      else if (gb < 0) B = [lerp(A[0], B[0], ga / (ga - gb)), lerp(A[1], B[1], ga / (ga - gb))];
+    }
+    const za = inZ(p, A[0], A[1]), zb = inZ(p, B[0], B[1]);
+    if (za && zb) return null;
+    if (za || zb) {
+      const z = za || zb, at = (t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t)];
+      let t0 = 0, t1 = 1;
+      for (let it = 0; it < 50; it++) { const t = (t0 + t1) / 2, q = at(t); if ((zg(z, q[0], q[1]) > 0) === !!za) t0 = t; else t1 = t; }
+      const q = at((t0 + t1) / 2);
+      if (za) A = q; else B = q;
+    }
+    return Math.hypot(B[0] - A[0], B[1] - A[1]) >= min ? [A, B] : null;
+  };
+  // un tratto di scarpa dello stesso tipo: stazioni { p, ua (u dove parte dall'opera), ub (u sul terreno), w }
+  const emit = (kind, R) => {
+    if (R.length < 2) return;
+    const O = out[kind], top = kind === "cut" ? "ub" : "ua", toe = kind === "cut" ? "ua" : "ub";
+    for (const key of [top, toe]) {
+      const pts = R.map((r) => { const [x, y] = pt(planAt(axis, r.p), r[key]); return { p: r.p, x, y }; });
+      const uAt = (s) => { let i = 1; while (i < R.length - 1 && R[i].p < s) i++; const a = R[i - 1], b = R[i]; return b.p - a.p > 1e-12 ? lerp(a[key], b[key], (s - a.p) / (b.p - a.p)) : a[key]; };
+      for (const l of zoneSplit(pts, zones)) O.lines.push(simplify2D(cornerFix(l, corners, uAt), tol));
+    }
+    // le barbette a passo costante lungo il ciglio, alternate lunghe e corte
+    const P = R.map((r) => pt(planAt(axis, r.p), r[top]));
+    let acc = 0, next = gap / 2, n = 0;
+    for (let j = 1; j < R.length; j++) {
+      const d = Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]), a = R[j - 1], b = R[j];
+      for (; next <= acc + d + 1e-12; next += gap, n++) {
+        const t = d > 1e-12 ? (next - acc) / d : 0, u0 = lerp(a[top], b[top], t), u1 = lerp(a[toe], b[toe], t);
+        const T = tick(lerp(a.p, b.p, t), u0, u0 + (u1 - u0) * (n % 2 ? short : 1));
+        if (T) O.ticks.push(T);
+      }
+      acc += d;
+    }
+  };
+  const cur = new Map();                                                             // lato → { kind, run, pts }
+  const close = (s) => { const c = cur.get(s); if (c) emit(c.kind, c.pts); cur.delete(s); };
+  for (const p of planStations(sweep, lo, hi, step)) {
+    const sp = sweep.specAt(p), cs = sp && sp.sh ? crossSection({ axis, prof, map, sweep, zAt3, p, lite: true }) : null;
+    for (const s of [-1, 1]) {
+      const sl = cs && !cs.bridge ? cs.slopes.find((q) => q.side === s) : null;
+      let c = cur.get(s);
+      if (c && (!sl || sp.run !== c.run)) { close(s); c = null; }
+      if (!sl) continue;
+      const r = { p, ua: sl.a[0], ub: sl.b[0], w: (sl.kind === "cut" ? 1 : -1) * Math.abs(sl.b[0] - sl.a[0]) };
+      if (c && c.kind !== sl.kind) {
+        // da scavo a rilevato (o viceversa): la scarpa si annulla fra le due stazioni, dove la larghezza con segno passa per zero
+        const q = c.pts[c.pts.length - 1], den = q.w - r.w, t = Math.abs(den) > 1e-12 ? q.w / den : 0.5, ua = lerp(q.ua, r.ua, t);
+        const z = { p: lerp(q.p, p, t), ua, ub: ua, w: 0 };
+        c.pts.push(z); close(s);
+        c = { kind: sl.kind, run: sp.run, pts: [z] }; cur.set(s, c);
+      }
+      if (!c) { c = { kind: sl.kind, run: sp.run, pts: [] }; cur.set(s, c); }
+      c.pts.push(r);
+    }
+  }
+  close(-1); close(1);
+  return out;
 }
 
 /* =========================================================================

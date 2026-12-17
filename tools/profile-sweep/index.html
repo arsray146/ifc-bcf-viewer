@@ -911,7 +911,7 @@ const I18N = {
     "sc.kUp": "a monte del salto", "sc.kDown": "a valle del salto", "sc.kBefore": "prima del cambio di sezione", "sc.kAfter": "dopo il cambio di sezione",
     "sc.kBr0": "prima del ponte", "sc.kBr1": "dopo il ponte", "sc.kVertex": "vertice di progetto",
     "pl.sub": "Pianta georeferita", "pl.on": "Nello stesso file, in coordinate vere", "pl.scale": "Scala della pianta",
-    "pl.help": "L'asse con gli archi in E/N veri (PLN_ASSE), una finca per sezione, tutte lunghe uguali, con la progressiva e il numero nel riquadro (PLN_SEZIONI, testi su PLN_SEZIONI_TESTI; senza sezioni nel file, picchetti ogni 25 m e progressive ogni 100 m su PLN_PICCHETTI), nome dell'opera e freccia nel verso dello scorrimento (PLN_TESTI), l'ingombro dell'opera: cigli dello scavo e piedi del riporto o del rilevato, nei ponti il bordo dell'opera (PLN_INGOMBRO), l'opera vista dall'alto: cigli, fondo dove non coincide, salti e cambi di sezione (PLN_OPERA); testi e tacche in mm di carta alla scala scelta. Profili e sezioni si spostano sotto la pianta di multipli di 100 m: la quota è Y meno lo spostamento scritto sopra i profili.",
+    "pl.help": "L'asse con gli archi in E/N veri (PLN_ASSE), una finca per sezione, tutte lunghe uguali, con la progressiva e il numero nel riquadro (PLN_SEZIONI, testi su PLN_SEZIONI_TESTI; senza sezioni nel file, picchetti ogni 25 m e progressive ogni 100 m su PLN_PICCHETTI), nome dell'opera e freccia nel verso dello scorrimento (PLN_TESTI), l'ingombro dell'opera: cigli dello scavo e piedi del riporto o del rilevato, nei ponti il bordo dell'opera (PLN_INGOMBRO), l'opera vista dall'alto: cigli, fondo dove non coincide, salti e cambi di sezione (PLN_OPERA), le scarpate finite con ciglio, piede e barbette dal ciglio verso il piede, alternate lunghe e corte ogni 2 mm di carta, in scavo (PLN_BARBETTE_SCAVO) e in rinterro (PLN_BARBETTE_RINTERRO); testi e tacche in mm di carta alla scala scelta. Profili e sezioni si spostano sotto la pianta di multipli di 100 m: la quota è Y meno lo spostamento scritto sopra i profili.",
     "pl.note": "Profili e sezioni spostati sotto la pianta: quota = Y - {dy}",
     "tb.sub": "Tabulato dei movimenti terra", "tb.on": "Nello stesso file, a destra delle sezioni",
     "tb.help": "Una tabella per opera, a destra delle sue sezioni (layer TAB_): per ogni sezione l'area di ogni classe, il volume dalla riga prima a sezioni ragguagliate ((A1 + A2) / 2 × distanza) e il progressivo. Righe senza numero dove le aree cambiano di colpo: capi dei ponti, cambi di sezione netti, cuneo, muro di testa e salto dei canali; così il conto si rifà a mano. In fondo il totale, il computo dei tratti (passo 1 m, lo stesso del CSV e dell'IFC) e lo scarto; con più opere un riepilogo dopo l'ultima. Le blindature del tubo come altezza delle pareti (m) e superficie (m²).",
@@ -1220,7 +1220,7 @@ const I18N = {
     "sc.kUp": "upstream of the drop", "sc.kDown": "downstream of the drop", "sc.kBefore": "before the section change", "sc.kAfter": "after the section change",
     "sc.kBr0": "before the bridge", "sc.kBr1": "after the bridge", "sc.kVertex": "design vertex",
     "pl.sub": "Georeferenced plan", "pl.on": "In the same file, in true coordinates", "pl.scale": "Plan scale",
-    "pl.help": "The axis with its arcs in true E/N (PLN_ASSE), one section line per section, all the same length, with its chainage and its number in a box (PLN_SEZIONI, texts on PLN_SEZIONI_TESTI; without sections in the file, a stake every 25 m and the chainage every 100 m on PLN_PICCHETTI), the work's name and an arrow in the flow direction (PLN_TESTI), the work's footprint: excavation crests and fill or embankment toes, on bridges the edge of the work (PLN_INGOMBRO), the work seen from above: top edges, bottom where it differs, drops and section changes (PLN_OPERA); texts and ticks in paper mm at the chosen scale. Profiles and sections move below the plan by multiples of 100 m: the level is Y minus the offset written above the profiles.",
+    "pl.help": "The axis with its arcs in true E/N (PLN_ASSE), one section line per section, all the same length, with its chainage and its number in a box (PLN_SEZIONI, texts on PLN_SEZIONI_TESTI; without sections in the file, a stake every 25 m and the chainage every 100 m on PLN_PICCHETTI), the work's name and an arrow in the flow direction (PLN_TESTI), the work's footprint: excavation crests and fill or embankment toes, on bridges the edge of the work (PLN_INGOMBRO), the work seen from above: top edges, bottom where it differs, drops and section changes (PLN_OPERA), the finished slopes with top edge, toe and slope hatching from the top edge towards the toe, long and short alternating every 2 paper mm, in cut (PLN_BARBETTE_SCAVO) and in fill (PLN_BARBETTE_RINTERRO); texts and ticks in paper mm at the chosen scale. Profiles and sections move below the plan by multiples of 100 m: the level is Y minus the offset written above the profiles.",
     "pl.note": "Profiles and sections moved below the plan: level = Y - {dy}",
     "tb.sub": "Earthworks table", "tb.on": "In the same file, right of the sections",
     "tb.help": "One table per work, right of its sections (TAB_ layers): for each section the area of every class, the volume from the row before by average end areas ((A1 + A2) / 2 × distance) and the running total. Unnumbered rows where the areas change suddenly: bridge ends, sharp section changes, wedge, headwall and drop of channels; so the sums can be checked by hand. At the bottom the total, the stretches' take-off (1 m step, the same as the CSV and the IFC) and the deviation; with several works a summary after the last. Pipe trench shoring as wall height (m) and area (m²).",
@@ -1282,12 +1282,12 @@ const I18N = {
    ========================================================================= */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import * as C from "./profile-core.js?v=0.25.0";
-import * as IO from "./profile-io.js?v=0.25.0";
+import * as C from "./profile-core.js?v=0.26.0";
+import * as IO from "./profile-io.js?v=0.26.0";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 import * as RB from "../common/revit-bridge.js?v=1.6.0";
 
-const TOOL_VERSION = "0.25.0";
+const TOOL_VERSION = "0.26.0";
 /* il triangolatore dei tappi dei tagli (0.18): earcut di three.js, passato al motore (che resta senza import) */
 const TRI = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(([x, y]) => new THREE.Vector2(x, y)), h.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y))));
 const $ = (id) => document.getElementById(id);
@@ -6060,7 +6060,9 @@ function exportSheets() {
       if (!T.env) delete ps.envelope;
       return { name: w.name, ...ps, sections, earth,
         plan: T.plan ? { verts: C.axisVertices(d.axis), at: (p) => C.planAt(d.axis, p), foot: d.specAt ? C.planFootprint(args) : [],
-          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b, pts: C.trimTrace(t) })) } : null };
+          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b, pts: C.trimTrace(t) })),
+          // le barbette delle scarpate (0.26): ogni 2 mm di carta lungo il ciglio, alternate lunghe e corte (metà), via sotto 0,3 mm
+          slopes: d.specAt ? C.planSlopes({ ...args, gap: 2 * T.pScale / 1000, short: 0.5, min: 0.3 * T.pScale / 1000 }) : null } : null };
     });
   if (!sheets.length) return;
   const cross = { rows: { zT: tr("sc.rZT"), zP: tr("sc.rZP"), dp: tr("sc.rDp"), da: tr("sc.rDa") },

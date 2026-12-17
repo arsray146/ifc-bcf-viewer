@@ -1695,11 +1695,13 @@ export const SHEET_LAYERS = Object.freeze({
   sTerr: ["SEZ_TERRENO", 3], sWork: ["SEZ_OPERA", 7], sStrata: ["SEZ_STRATI", 42], sCut: ["SEZ_SCAVO", 30], sSurf: ["SEZ_PROGETTO", 1],
   sAxis: ["SEZ_ASSE", 8, "TRATTEGGIO"], sMarks: ["SEZ_QUOTE", 4], sAreas: ["SEZ_AREE", 7],
 });
-/** Layer della pianta georeferita: nome, colore ACI, tipo di linea. */
+/** Layer della pianta georeferita: nome, colore ACI, tipo di linea (l'ingombro grigio dalla 0.26: arancio come lo scavo si confondeva col ciglio). */
 export const PLAN_LAYERS = Object.freeze({
   axis: ["PLN_ASSE", 1, "ASSE_PIANTA"], stake: ["PLN_PICCHETTI", 7], cut: ["PLN_SEZIONI", 2], cutText: ["PLN_SEZIONI_TESTI", 7], text: ["PLN_TESTI", 2],
-  foot: ["PLN_INGOMBRO", 30], work: ["PLN_OPERA", 7],
+  foot: ["PLN_INGOMBRO", 8], work: ["PLN_OPERA", 7],
 });
+/** Layer delle scarpate in pianta (0.26): cigli, piedi e barbette, uno per lo scavo e uno per il rinterro (le scarpe che scendono: riporto, rilevato); nome, colore ACI. */
+export const SLOPE_LAYERS = Object.freeze({ cut: ["PLN_BARBETTE_SCAVO", 30], fill: ["PLN_BARBETTE_RINTERRO", 3] });
 /** Layer dei tagli (0.18): la linea verticale nel profilo, la traccia nella sezione sul taglio e in pianta; nome, colore ACI. */
 export const TRIM_LAYERS = Object.freeze({ prf: ["PRF_TAGLI", 6], sez: ["SEZ_TAGLIO", 6], pln: ["PLN_TAGLI", 6] });
 /** Layer del tabulato dei movimenti terra (0.17): nome, colore ACI. */
@@ -1770,7 +1772,8 @@ export const chainage = (p) => { const r = Math.round(p * 100) / 100, k = Math.f
  * la stessa finestra del profilo; con un'altra serve una finestra a parte, e l'asse va sul tratteggio TRATTEGGIO_SEZ).
  * La pianta georeferita (0.16, terzo passo): con plan = { scale (1:scale), step, every, tick } e per opera
  * sh.plan = { verts (C.axisVertices), at (p → C.planAt), foot? (C.planFootprint: l'ingombro, anelli chiusi), work?
- * (C.planWork: l'opera vista dall'alto) } l'asse va
+ * (C.planWork: l'opera vista dall'alto), slopes? (C.planSlopes, 0.26: cigli, piedi e barbette delle scarpate, layer SLOPE_LAYERS
+ * solo se ce ne sono) } l'asse va
  * in coordinate VERE con le finche delle sezioni (tick mm per lato, la progressiva oltre il capo sinistro, il
  * numero in un riquadro a destra; senza sezioni picchetti ogni step e progressive ogni every, più inizio e
  * fine), nome dell'opera e freccia nel verso dello scorrimento; profili e sezioni si spostano sotto la
@@ -2002,7 +2005,7 @@ export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), l
     const k = plan.scale / 1000, step = plan.step || 25, every = plan.every || 100, Lt = (plan.tick || 10) * k;   // k = metri per mm di carta
     const hN = text.val, hP = text.val, hT = 3.5, pad = 0.4;                         // numeri delle sezioni, progressive, nome; margine dei riquadri (mm)
     doc.ltype("ASSE_PIANTA", "Asse __ . __", [8 * k, -1.5 * k, 1 * k, -1.5 * k]);
-    const PL = {};
+    const PL = {}, SLL = {};
     for (const [key, [name, color, ltype]] of Object.entries(PLAN_LAYERS)) PL[key] = doc.layer(name, { color, ltype: ltype || "Continuous" });
     const PM = [];
     const PT = (layer, x, y, h, s, o = {}) => PM.push({ t: "text", layer, style: "PROFILI", x, y, h: h * k, s, ...o });
@@ -2041,6 +2044,14 @@ export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), l
       if (wk) {
         for (const l of wk.lines) PM.push({ t: "poly", layer: PL.work, pts: l.map((q) => [q[0], q[1]]) });
         for (const [a, b] of wk.cross) PM.push({ t: "line", layer: PL.work, a: [a[0], a[1]], b: [b[0], b[1]] });
+      }
+      // le scarpate (0.26, C.planSlopes): cigli e piedi, barbette dal ciglio verso il piede; scavo e rilevato su due layer
+      for (const k of Object.keys(SLOPE_LAYERS)) {
+        const sl = sh.plan.slopes && sh.plan.slopes[k];
+        if (!sl || (!sl.lines.length && !sl.ticks.length)) continue;
+        const ly = SLL[k] ||= doc.layer(SLOPE_LAYERS[k][0], { color: SLOPE_LAYERS[k][1] });
+        for (const l of sl.lines) if (l.length > 1) PM.push({ t: "poly", layer: ly, pts: l.map((q) => [q[0], q[1]]) });
+        for (const [a, b] of sl.ticks) PM.push({ t: "line", layer: ly, a: [a[0], a[1]], b: [b[0], b[1]] });
       }
       // finche delle sezioni come quelle di Roads (esempio dell'utente): tutte lunghe Lt per lato e ⟂ al lato su cui cadono; la
       // progressiva in metri («350.000») oltre il capo sinistro e il numero in un riquadro attaccato al capo destro, di traverso come
