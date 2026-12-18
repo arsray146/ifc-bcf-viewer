@@ -4490,6 +4490,66 @@ export function trimZone(mesh, planes, { O = { x: 0, y: 0 }, tri, win = null } =
   return { keep: mergeMeshes(kept), cut: rest, open, thin };
 }
 
+/** Pezzi staccati lungo il taglio (0.27.1): entro d metri dalle pareti, sotto v m³ (solidi) o a m² (superfici aperte). */
+export const SLIVER = Object.freeze({ d: 0.3, v: 0.05, a: 1 });
+
+/**
+ * I pezzi rimasti da soli lungo il taglio passano da keep a cut (0.27.1; prova dell'utente del 2026-12-18 sul fosso SVQ05, in Revit:
+ * «un elemento completamente all'interno del taglio» — 4 litri di riporto larghi 19 cm fra il lato obliquo della polilinea e la fine
+ * del riporto, staccati da tutto, sospesi nel taglio; accanto 1 litro di scavo e tre triangoli di superficie finita). Un pezzo
+ * (componente connessa, vertici uniti a 1 µm) se ne va se tocca le pareti della zona (un vertice entro 1 mm), sta tutto entro
+ * SLIVER.d da loro (quanto è fuori dalla parete più violata; un pezzo dentro le pareti ma fuori dalla finestra di progressive è
+ * lontano e resta) ed è piccolo: volume sotto SLIVER.v, o area sotto SLIVER.a per una superficie aperta (open). Resta chi tocca un
+ * capo del tratto (ends = [p0, p1], fld = axisField dell'asse): lì può continuare nel tratto accanto. Solo sulle mesh intere dei
+ * tratti (trimParts): sui raccordi presi uno alla volta (bandSplit) un pezzo sembra solo anche quando continua. → { keep, cut, n }.
+ */
+function dropSlivers(keep, cut, planes, { O = { x: 0, y: 0 }, win = null, open = false, ends = null, fld = null } = {}) {
+  const P = keep.positions, I = keep.index, nv = P.length / 3, far = new Float64Array(nv), par = new Int32Array(nv), at = new Map();
+  const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  for (let v = 0; v < nv; v++) {
+    const x = P[3 * v] + O.x, y = P[3 * v + 1] + O.y;
+    let d = -Infinity;
+    for (const q of planes) d = Math.max(d, -wallSide(q, x, y));
+    far[v] = win ? Math.max(d, win(x, y)) : d;
+    par[v] = v;
+    const k = Math.round(P[3 * v] * 1e6) + "," + Math.round(P[3 * v + 1] * 1e6) + "," + Math.round(P[3 * v + 2] * 1e6), w = at.get(k);
+    if (w === undefined) at.set(k, v); else join(w, v);
+  }
+  for (let t = 0; t < I.length; t += 3) { join(I[t], I[t + 1]); join(I[t], I[t + 2]); }
+  const comps = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    const r = find(I[t]);
+    let c = comps.get(r);
+    if (!c) comps.set(r, (c = { tris: [], lo: Infinity, hi: -Infinity, v: 0, a: 0 }));
+    c.tris.push(t);
+    const a = 3 * I[t], b = 3 * I[t + 1], e = 3 * I[t + 2];
+    for (const q of [a, b, e]) { const d = far[q / 3]; if (d < c.lo) c.lo = d; if (d > c.hi) c.hi = d; }
+    c.v += (P[a] * (P[b + 1] * P[e + 2] - P[b + 2] * P[e + 1]) - P[a + 1] * (P[b] * P[e + 2] - P[b + 2] * P[e]) + P[a + 2] * (P[b] * P[e + 1] - P[b + 1] * P[e])) / 6;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[e] - P[a], wy = P[e + 1] - P[a + 1], wz = P[e + 2] - P[a + 2];
+    c.a += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+  }
+  const atEnd = (c) => ends && fld && c.tris.some((t) => [0, 1, 2].some((j) => {
+    const v = I[t + j];
+    fld.at(P[3 * v] + O.x, P[3 * v + 1] + O.y);
+    return Math.min(Math.abs(fld.s - ends[0]), Math.abs(fld.s - ends[1])) < 0.01;
+  }));
+  const gone = [...comps.values()].filter((c) => c.lo < 1e-3 && c.hi <= SLIVER.d && (open ? c.a < SLIVER.a : Math.abs(c.v) < SLIVER.v) && !atEnd(c));
+  if (!gone.length) return { keep, cut, n: 0 };
+  const sub = (tris) => {
+    const m = new Map(), pos = [], idx = [];
+    for (const t of tris) for (let j = 0; j < 3; j++) {
+      const v = I[t + j];
+      let i = m.get(v);
+      if (i === undefined) { i = pos.length / 3; m.set(v, i); pos.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); }
+      idx.push(i);
+    }
+    return { positions: Float64Array.from(pos), index: Uint32Array.from(idx) };
+  };
+  const drop = new Set(gone);
+  return { keep: sub([...comps.values()].filter((c) => !drop.has(c)).flatMap((c) => c.tris)), cut: mergeMeshes([cut, sub(gone.flatMap((c) => c.tris))]), n: gone.length };
+}
+
 /** Tagli: distanza entro cui due tagli vicini fanno un tratto escluso da soli (m), seno minimo dell'angolo con l'asse, margine (m). */
 export const TRIM = Object.freeze({ near: 50, minSin: 0.1, pad: 2 });
 
@@ -4641,6 +4701,11 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
         const solid = k !== "surface";                         // la superficie del fosso è aperta (solo vista): niente tappi
         const r = trimZone(m, z.planes, { O, tri: solid ? tri : null, win });
         if (solid) { out.open += r.open; out.thin += r.thin; }
+        // i pezzi rimasti da soli lungo il taglio (0.27.1) vanno col tolto
+        if (r.cut.index.length && r.keep.index.length) {
+          const s = dropSlivers(r.keep, r.cut, z.planes, { O, win, open: !solid, ends: [t.p0, t.p1], fld });
+          if (s.n) { r.keep = s.keep; r.cut = s.cut; out.slivers = (out.slivers || 0) + s.n; }
+        }
         const vk = Math.abs(meshVolume(r.keep)), vc = Math.abs(meshVolume(r.cut));
         if (!r.cut.index.length) continue;
         if (r.keep.index.length) t.mesh[k] = r.keep; else delete t.mesh[k];
