@@ -2648,9 +2648,12 @@ export function workSweep(axis, prof, anchors, spec, zAt3, { O = { x: 0, y: 0 },
   if (trims.length) {
     res.trims = trimZones(axis, trims, { lo, hi });
     const Z = res.trims.zones;
-    res.excluded = (p) => Z.some((z) => (z.kind === "before" ? p < z.p1 - 1e-9 : z.kind === "after" ? p > z.p0 + 1e-9 : p > z.p0 + 1e-9 && p < z.p1 - 1e-9));
+    res.excluded = (p) => Z.some((z) => (z.kind === "local" ? false : z.kind === "before" ? p < z.p1 - 1e-9 : z.kind === "after" ? p > z.p0 + 1e-9 : p > z.p0 + 1e-9 && p < z.p1 - 1e-9));
     if (tri) Object.assign(res.trims, trimParts(res.parts, axis, Z, { O, tri }));
-    for (const z of Z) if (!isNum(z.w0) && z.w0 !== -Infinity) { const mg = 30 / Math.max(TRIM.minSin, z.sin) + TRIM.pad; z.w0 = z.kind === "before" ? -Infinity : z.p0 - mg; z.w1 = z.kind === "after" ? Infinity : z.p1 + mg; }
+    for (const z of Z) if (!isNum(z.w0) && z.w0 !== -Infinity) {
+      const mg = z.kind === "local" ? TRIM.pad : 30 / Math.max(TRIM.minSin, z.sin) + TRIM.pad;
+      z.w0 = z.kind === "before" ? -Infinity : z.p0 - mg; z.w1 = z.kind === "after" ? Infinity : z.p1 + mg;
+    }
   }
   res.O = O;
   return res;
@@ -3661,6 +3664,16 @@ export function earthSheet({ axis, prof, map, sweep, zAt3, secs, lo, hi, tool = 
       rows.push({ n: null, p: Math.min(hi, Math.max(lo, e.p + e.dir * m)), kind: "trimOut", a: {}, o: 0 });
     } else rows.push({ n: null, p: e.p, kind: "trimOut", a: {}, o: 0.5 * e.dir });
   }
+  // tagli locali (0.27): nel tratto d'asse del poligono le aree dalle mesh ritagliate (sliceAreas, come la sezione sul taglio), una
+  // riga ogni passo (al più 20 parti, non meno di 0,5 m: kind "trimL"); anche le righe che ci cadono dentro prendono quelle aree, così
+  // il tabulato torna col computo (le sezioni disegnate restano intere)
+  for (const z of (sweep.trims && sweep.trims.zones) || []) {
+    if (z.kind !== "local" || z.p1 < lo || z.p0 > hi) continue;
+    const a0 = Math.max(lo, z.p0), a1 = Math.min(hi, z.p1), n = Math.max(1, Math.ceil((a1 - a0) / Math.max(0.5, (a1 - a0) / 20)));
+    const meshA = (p) => { const a = {}, cs = at(p); for (const x of sliceAreas(sweep, axis, p)) a[x.key] = x.a; if (cs && cs.shore > 0) a.shore = cs.shore; return a; };
+    for (const r of rows) if (r.p > a0 - 1e-6 && r.p < a1 + 1e-6) r.a = meshA(r.p);
+    for (let i = 0; i <= n; i++) { const p = a0 + (a1 - a0) * i / n; rows.push({ n: null, p, kind: "trimL", a: meshA(p), o: 0.25 }); }
+  }
   rows.sort((x, y) => x.p - y.p || x.o - y.o);
   const tb = earthTable(rows, { tool });
   tb.rows.forEach((r, i) => { if (rows[i].side != null) r.side = rows[i].side; });
@@ -3751,7 +3764,7 @@ export function planFootprint({ axis, prof, map, sweep, zAt3, lo, hi, step = 1, 
   const out = [], corners = planCorners(axis, lo, hi);
   const ext = (s) => { const cs = crossSection({ axis, prof, map, sweep, zAt3, p: s, lite: true }); return cs ? cs.ext : [NaN, NaN]; };
   let Ls = [], Rs = [];
-  const zones = (sweep.trims && sweep.trims.zones) || [];
+  const zones = ((sweep.trims && sweep.trims.zones) || []).filter((z) => z.kind !== "local");   // l'ingombro resta intero sui tagli locali (0.27)
   // sul taglio a spezzata (0.24) l'anello si chiude lungo la traccia, coi suoi spigoli, non in linea retta
   const bridge = (a, b) => wallPath(polyWallOf(zones, a, b), a, b);
   const ring = (L, R) => {
@@ -3806,7 +3819,7 @@ export function planWork({ axis, sweep, lo, hi, step = 1, tol = 0.01 }) {
     // tagli (0.18): i fili spezzati dove entrano in una zona esclusa; dove esce il filo esterno, il punto sul piano
     const ends = key === "out" ? [] : null;
     if (open[id] && open[id].length > 1) for (const l of zoneSplit(open[id], zones, ends)) if (l.length > 1) lines.push(simplify2D(cornerFix(l, corners, uAt), tol));
-    if (ends) for (const e of ends) hits.push({ ...e, side });
+    if (ends) for (const e of ends) if (e.zone.kind !== "local") hits.push({ ...e, side });   // niente testata su un taglio locale (0.27)
     delete open[id];
   };
   let run = null;
@@ -4090,16 +4103,28 @@ export function trimTrace(t) {
 }
 
 /** La spezzata di un taglio come lati [{ ax, ay, dx, dy, L, s0 }] (s0 = ascissa lungo la spezzata del primo punto del lato), in
- *  coordinate attorno a (ox, oy); il primo e l'ultimo lato proseguono all'infinito. Ritorna { pts, segs, len }. */
-export function trimPoly(pts, { ox = 0, oy = 0 } = {}) {
-  const P = pts.map(([x, y]) => [x - ox, y - oy]), segs = [];
+ *  coordinate attorno a (ox, oy); il primo e l'ultimo lato proseguono all'infinito. Ritorna { pts, segs, len }.
+ *  closed (0.27, taglio locale): il poligono chiuso fra l'ultimo punto e il primo, girato in senso antiorario (dentro = a
+ *  sinistra), senza prolungamenti; un ultimo punto uguale al primo non conta. Ritorna { pts, segs, len, closed: true }. */
+export function trimPoly(pts, { ox = 0, oy = 0, closed = false } = {}) {
+  let P = pts.map(([x, y]) => [x - ox, y - oy]);
+  const segs = [];
+  if (closed) {
+    if (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-9) P = P.slice(0, -1);
+    // via anche i vertici in linea coi vicini attorno alla chiusura (non fanno spigolo: la mesh non si divide lì)
+    for (let i = P.length - 1; i >= 0 && P.length > 3; i--) {
+      const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+      if (Math.abs(ux * vy - uy * vx) <= 1e-9 * Math.hypot(ux, uy) * Math.hypot(vx, vy) && ux * vx + uy * vy > 0) P.splice(i, 1);
+    }
+    if (shoelace(P) < 0) P = P.slice().reverse();
+  }
   let s = 0;
-  for (let i = 0; i + 1 < P.length; i++) {
-    const [ax, ay] = P[i], [bx, by] = P[i + 1], L = Math.hypot(bx - ax, by - ay);
+  for (let i = 0; i + (closed ? 0 : 1) < P.length; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length], L = Math.hypot(bx - ax, by - ay);
     segs.push({ ax, ay, dx: (bx - ax) / L, dy: (by - ay) / L, L, s0: s });
     s += L;
   }
-  return { pts: P, segs, len: s };
+  return closed ? { pts: P, segs, len: s, closed: true } : { pts: P, segs, len: s };
 }
 
 /**
@@ -4107,9 +4132,23 @@ export function trimPoly(pts, { ox = 0, oy = 0 } = {}) {
  * < 0 e > len sui prolungamenti), d (distanza con segno: > 0 a sinistra andando dal primo punto all'ultimo) }. Dove il più
  * vicino è uno spigolo il segno è quello della regione: dalla parte interna dello spigolo si è a sinistra solo se si è a sinistra
  * di tutti e due i lati, da quella esterna basta uno. d cambia segno solo attraversando la spezzata.
+ * Poligono chiuso (W.closed, 0.27): niente prolungamenti, d > 0 dentro (il segno dal conteggio degli attraversamenti), s fra 0
+ * e len (sul lato di chiusura verso len, che è di nuovo il primo punto).
  */
 export function polyNear(W, x, y) {
   const S = W.segs, n = S.length;
+  if (W.closed) {
+    let bi = 0, bt = 0, bd = Infinity, inside = false;
+    for (let i = 0; i < n; i++) {
+      const g = S[i], ux = x - g.ax, uy = y - g.ay, t = Math.max(0, Math.min(g.L, ux * g.dx + uy * g.dy));
+      const fx = ux - g.dx * t, fy = uy - g.dy * t, d2 = fx * fx + fy * fy;
+      if (d2 < bd) { bd = d2; bi = i; bt = t; }
+      const [xi, yi] = W.pts[i], [xj, yj] = W.pts[(i + 1) % n];
+      if ((yi > y) !== (yj > y) && x < xi + (y - yi) * (xj - xi) / (yj - yi)) inside = !inside;
+    }
+    const dist = Math.sqrt(bd);
+    return { i: bi, s: S[bi].s0 + bt, d: inside ? dist : -dist };
+  }
   let bi = 0, bt = 0, bd = Infinity;
   for (let i = 0; i < n; i++) {
     const g = S[i], ux = x - g.ax, uy = y - g.ay, t = Math.max(i === 0 ? -Infinity : 0, Math.min(i === n - 1 ? Infinity : g.L, ux * g.dx + uy * g.dy));
@@ -4217,35 +4256,84 @@ export function trimMeshPoly({ positions: P0, index: I0 }, W, sg, { tri } = {}) 
     }
     if (closed && chain.length >= 3) loops.push(chain); else open++;
   }
-  // srotolati sul prisma: ascissa lungo la spezzata (sulla verticale di uno spigolo se ci sta entro 1 mm) e quota
-  const corners = W.segs.slice(1).map((g) => g.s0), sOf = new Map(), Z = (v) => V[3 * v + 2];
-  const L2 = [], good = [];
+  // srotolati sul prisma: ascissa lungo la spezzata (sulla verticale di uno spigolo se ci sta entro 1 mm) e quota. Ogni punto
+  // degli anelli è una voce { v (vertice), s, z }: sul poligono chiuso (0.27) lo stesso vertice sta ai due capi di un giro
+  const Z = (v) => V[3 * v + 2], len = W.len, isClosed = !!W.closed;
+  const CO = isClosed ? W.segs.map((g, i) => ({ c: g.s0, x: g.ax, y: g.ay, id: i })) : W.segs.slice(1).map((g, i) => ({ c: g.s0, x: g.ax, y: g.ay, id: i + 1 }));
+  const EN = [], ent = (v, s, z = Z(v)) => { EN.push({ v, s, z }); return EN.length - 1; };
+  let corners = CO;
+  const snap = (s) => { for (const c of corners) if (Math.abs(s - c.c) < 1e-3) return c.c; return s; };
+  const raw = [];
   for (const L of loops) {
-    const r = [];
+    const ss = [];
     let ok = true;
     for (const v of L) {
       const q = polyNear(W, V[3 * v], V[3 * v + 1]);
       if (Math.abs(q.d) > 1e-3) { ok = false; break; }
-      let s = q.s;
-      for (const c of corners) if (Math.abs(s - c) < 1e-3) s = c;
-      sOf.set(v, s); r.push([s, Z(v)]);
+      ss.push(q.s);
     }
-    if (ok) { L2.push(r); good.push(L); } else open++;
+    if (ok) raw.push({ L, ss }); else open++;
+  }
+  const L2 = [], LE = [];
+  const addRing = (e) => { LE.push(e); L2.push(e.map((k) => [EN[k].s, EN[k].z])); };
+  if (!isClosed) for (const { L, ss } of raw) addRing(L.map((v, i) => ent(v, snap(ss[i]))));
+  else if (raw.length) {
+    // ascisse di seguito lungo l'anello (il salto da len a 0 tolto): un anello che fa il giro del prisma (lo scavo o il
+    // rivestimento attorno al poligono, preso a cerchio) avanza di ±len; gli altri restano in un tratto
+    const wrap = (d) => d - len * Math.round(d / len);
+    const un = raw.map(({ L, ss }) => {
+      const u = [ss[0]];
+      for (let i = 1; i < ss.length; i++) u.push(u[i - 1] + wrap(ss[i] - ss[i - 1]));
+      const tot = u[u.length - 1] + wrap(ss[0] - ss[ss.length - 1]) - u[0];
+      return { L, ss, u, wind: Math.round(tot / len), lo: Math.min(...u), hi: Math.max(...u) };
+    });
+    const flat = un.filter((r) => r.wind === 0), round = un.filter((r) => r.wind !== 0);
+    // la cucitura del giro: uno spigolo che nessun anello in un tratto attraversa (gli anelli che fanno il giro hanno lì un
+    // vertice: la mesh è divisa con le rette dei lati); senza giri basta un punto libero qualunque
+    const free = (c) => flat.every((r) => { const k = Math.floor((r.lo - c) / len); return [k, k + 1].every((j) => !(c + j * len > r.lo + 1e-6 && c + j * len < r.hi - 1e-6)); });
+    const cand = [...CO.map((c) => c.c), ...(round.length ? [] : flat.map((r) => r.hi - len * Math.floor(r.hi / len)))];
+    const s0 = cand.find(free);
+    if (s0 === undefined || round.some((r) => Math.abs(r.wind) > 1)) open += un.length;
+    else {
+      corners = [];
+      for (const k of [-1, 0, 1, 2]) for (const c of CO) { const v = c.c + k * len; if (v > s0 - 1e-6 && v < s0 + len + 1e-6) corners.push({ ...c, c: v }); }
+      corners.sort((a, b) => a.c - b.c);
+      for (const r of flat) {
+        const sh = len * Math.floor((r.lo - s0 + 1e-6) / len);
+        if (r.hi - sh > s0 + len + 1e-6) { open++; continue; }
+        addRing(r.L.map((v, i) => ent(v, snap(r.u[i] - sh))));
+      }
+      // i giri: dal vertice sulla cucitura, in avanti da s0 a s0 + len (verso + 1) o indietro da s0 + len a s0 (− 1), col primo
+      // vertice ripetuto al capo; dal basso: fra il primo e il secondo c'è l'opera, fra il secondo e il terzo no, …
+      const R = [];
+      for (const r of round) {
+        const n = r.L.length, j = r.ss.findIndex((s) => Math.abs(wrap(s - s0)) < 1e-3);
+        if (j < 0) { open++; continue; }
+        const L = [...r.L.slice(j), ...r.L.slice(0, j)], ss = [...r.ss.slice(j), ...r.ss.slice(0, j)], b = r.wind > 0 ? s0 : s0 + len, e = [];
+        let u = b;
+        for (let i = 0; i < n; i++) { if (i) u += wrap(ss[i] - ss[i - 1]); e.push(ent(L[i], i ? snap(u) : b)); }
+        e.push(ent(L[0], b + r.wind * len));
+        R.push({ e, wind: r.wind, z: Z(L[0]) });
+      }
+      R.sort((a, b) => a.z - b.z);
+      for (let i = 0; i < R.length; i += 2) {
+        const A = R[i], B = R[i + 1];
+        if (!B || A.wind === B.wind) { open += B ? 2 : 1; continue; }
+        addRing(A.wind > 0 ? [...A.e, ...B.e] : [...B.e, ...A.e]);
+      }
+    }
   }
   const capK = [], capC = [];
   const xc = new Map();                                         // punti sulla verticale di uno spigolo: lato (a, b) × spigolo → vertice
+  const S = (e) => EN[e].s, Ze = (e) => EN[e].z, vx = (e) => EN[e].v;
   const cross = (a, b, k) => {
-    const [p, q] = a < b ? [a, b] : [b, a], key = ek(p, q) + "|" + k;
+    const co = corners[k], t = (co.c - S(a)) / (S(b) - S(a)), z = Ze(a) + (Ze(b) - Ze(a)) * t, key = ek(vx(a), vx(b)) + "|" + co.id;
     let w = xc.get(key);
-    if (w === undefined) {
-      const c = corners[k], sp = sOf.get(p), sq = sOf.get(q), t = (c - sp) / (sq - sp), g = W.segs[k + 1];
-      w = V.length / 3; xc.set(key, w); sOf.set(w, c);
-      V.push(g.ax, g.ay, Z(p) + (Z(q) - Z(p)) * t);
-    }
-    return w;
+    if (w === undefined) { w = V.length / 3; xc.set(key, w); V.push(co.x, co.y, z); }
+    return ent(w, co.c, z);
   };
-  const S = (v) => sOf.get(v);
-  const area3 = (a, b, c) => (S(b) - S(a)) * (Z(c) - Z(a)) - (Z(b) - Z(a)) * (S(c) - S(a));
+  const area3 = (a, b, c) => (S(b) - S(a)) * (Ze(c) - Ze(a)) - (Ze(b) - Ze(a)) * (S(c) - S(a));
+  const put = (a, b, c) => { const p = vx(a), q = vx(b), r = vx(c); if (p !== q && q !== r && r !== p) { capK.push(p, q, r); capC.push(p, r, q); } };
   for (const r of nestLoops(L2)) {
     const lo = L2[r.outer];
     let per = 0;
@@ -4267,7 +4355,7 @@ export function trimMeshPoly({ positions: P0, index: I0 }, W, sg, { tri } = {}) 
       const f0 = tri(kept[0].map((i) => rings[0][i]), kept.slice(1).map((k, n) => k.map((i) => rings[n + 1][i])));
       faces = refill(f0.map((f) => f.map((i) => map[i])), rings.map((q) => q.length));
     } catch (_) { open++; continue; }
-    const all = ids.flatMap((h) => good[h]);
+    const all = ids.flatMap((h) => LE[h]);
     // il tappo di keep percorre il bordo al contrario dei suoi triangoli: verso opposto a quello dell'anello esterno, deciso per
     // tutta la regione (come in trimMesh: il verso di un triangolo quasi piatto è rumore)
     let ao = 0, af = 0;
@@ -4282,24 +4370,23 @@ export function trimMeshPoly({ positions: P0, index: I0 }, W, sg, { tri } = {}) 
         const a = t[e], b = t[(e + 1) % 3], sa = S(a), sb = S(b);
         ring.push(a);
         const ks = [];
-        corners.forEach((c, kk) => { if (Math.min(sa, sb) < c - 1e-9 && Math.max(sa, sb) > c + 1e-9) ks.push(kk); });
+        corners.forEach((c, kk) => { if (Math.min(sa, sb) < c.c - 1e-9 && Math.max(sa, sb) > c.c + 1e-9) ks.push(kk); });
         if (sb < sa) ks.reverse();
         for (const kk of ks) ring.push(cross(a, b, kk));
       }
-      if (ring.length === 3) { capK.push(t[0], t[1], t[2]); capC.push(t[0], t[2], t[1]); continue; }
+      if (ring.length === 3) { put(t[0], t[1], t[2]); continue; }
       // un pezzo per striscia fra due spigoli (convesso: i vertici del giro dentro la striscia, nell'ordine), tagliato a orecchie
-      const bounds = [-Infinity, ...corners, Infinity];
+      const bounds = [-Infinity, ...corners.map((c) => c.c), Infinity];
       for (let b = 0; b + 1 < bounds.length; b++) {
         const p = ring.filter((v) => S(v) >= bounds[b] - 1e-9 && S(v) <= bounds[b + 1] + 1e-9);
         for (let guard = 0; p.length >= 3 && guard < 64; guard++) {
           let hit = -1;
           for (let i = 0; i < p.length && hit < 0; i++) { const ar = area3(p[(i + p.length - 1) % p.length], p[i], p[(i + 1) % p.length]); if (Math.abs(ar) > 1e-12 && Math.sign(ar) === sgn) hit = i; }
           if (hit < 0) break;
-          const a = p[(hit + p.length - 1) % p.length], v = p[hit], c = p[(hit + 1) % p.length];
-          capK.push(a, v, c); capC.push(a, c, v);
+          put(p[(hit + p.length - 1) % p.length], p[hit], p[(hit + 1) % p.length]);
           p.splice(hit, 1);
         }
-        for (let i = 1; i + 1 < p.length; i++) { capK.push(p[0], p[i], p[i + 1]); capC.push(p[0], p[i + 1], p[i]); }   // resto piatto: i lati restano cuciti
+        for (let i = 1; i + 1 < p.length; i++) put(p[0], p[i], p[i + 1]);   // resto piatto: i lati restano cuciti
       }
     }
   }
@@ -4354,7 +4441,7 @@ function polyWallOf(zones, a, b) {
 /** Gli spigoli della spezzata di una parete fra due suoi punti a e b ([x, y]), da a verso b: per chiudere ingombro e testata
  *  lungo la traccia invece che in linea retta. Nessuno se la parete è un piano. */
 export function wallPath(q, a, b) {
-  if (!q || !q.poly) return [];
+  if (!q || !q.poly || q.poly.closed) return [];               // sul poligono di un taglio locale (0.27): in linea retta
   const sa = polyNear(q.poly, a[0], a[1]).s, sb = polyNear(q.poly, b[0], b[1]).s, out = [];
   for (const g of q.poly.segs.slice(1)) if (Math.min(sa, sb) < g.s0 - 1e-6 && Math.max(sa, sb) > g.s0 + 1e-6) out.push(g);
   out.sort((g, h) => (sb > sa ? g.s0 - h.s0 : h.s0 - g.s0));
@@ -4368,7 +4455,7 @@ function polyReach(q, fld, W, p) {
   const look = (x, y) => { const u = fld.at(x, y); if (Math.abs(u) <= W) out = Math.max(out, Math.abs(fld.s - p)); };
   const S = q.poly.segs, n = S.length;
   S.forEach((g, i) => {
-    const t0 = i === 0 ? -far : 0, t1 = i === n - 1 ? g.L + far : g.L, m = Math.max(1, Math.ceil((t1 - t0) / 0.25));
+    const op = !q.poly.closed, t0 = op && i === 0 ? -far : 0, t1 = op && i === n - 1 ? g.L + far : g.L, m = Math.max(1, Math.ceil((t1 - t0) / 0.25));
     for (let j = 0; j <= m; j++) { const t = t0 + (t1 - t0) * j / m; look(g.ax + g.dx * t, g.ay + g.dy * t); }
   });
   return out;
@@ -4392,7 +4479,7 @@ export function trimZone(mesh, planes, { O = { x: 0, y: 0 }, tri, win = null } =
   for (const q of planes) {
     if (!rest.index.length) break;
     // parete a spezzata (0.24): il prisma sulla traccia, nelle coordinate della mesh
-    const t = q.poly ? trimMeshPoly(rest, trimPoly(q.poly.pts, { ox: O.x, oy: O.y }), q.sg, { tri })
+    const t = q.poly ? trimMeshPoly(rest, trimPoly(q.poly.pts, { ox: O.x, oy: O.y, closed: !!q.poly.closed }), q.sg, { tri })
       : trimMesh(rest, field((x, y) => (x - q.x) * q.nx + (y - q.y) * q.ny), { tri });
     kept.push(t.keep); rest = t.cut; open += t.open; thin += t.thin;
   }
@@ -4415,6 +4502,10 @@ export const TRIM = Object.freeze({ near: 50, minSin: 0.1, pad: 2 });
  * al più near (altrimenti niente, alone = true: aspetta l'altro taglio o la scelta dell'utente).
  * Zone [{ p0, p1, kind: "between"|"before"|"after", a, b (id dei tagli), planes: [{ x, y, nx, ny }], sin }]: dentro la zona dove
  * (punto − traccia)·normale > 0 per tutti i piani (orientati verso la zona).
+ * Taglio locale (0.27): ex = "inside" («Solo dentro»), o una polilinea che non incontra l'asse nemmeno coi prolungamenti → la
+ * polilinea chiusa fra l'ultimo punto e il primo (trimPoly closed) toglie solo quello che sta dentro: at { local: true, p0, p1, p
+ * a metà }, zona kind "local" con la parete { poly (chiuso), sg: 1 }, p0…p1 il tratto d'asse dove cade; niente capi né tratto
+ * escluso (trimEnds, trimGaps, excluded la saltano), lunghezze intere.
  * Ritorna { at: [{ id, ok, p, x, y, sin, ex }], zones }.
  */
 export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.near } = {}) {
@@ -4445,10 +4536,30 @@ export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.n
     });
     return { id: t.id, ok: best.sin >= TRIM.minSin, p: best.s, x: best.x, y: best.y, sin: best.sin, ex, ax: best.g.ax, ay: best.g.ay, nx: -best.g.dy, ny: best.g.dx, poly: Wp, rayPar };
   };
+  // taglio locale (0.27; richiesta dell'utente 2026-12-18: «devo fare un taglio che porta via una parte di sponda, che non funziona
+  // perché lui vorrebbe tagliare da una progressiva a un'altra»): la polilinea chiusa fra l'ultimo punto e il primo toglie solo
+  // quello che sta dentro (il prisma verticale sul poligono); l'opera resta intera prima e dopo. p0…p1 = le progressive dove il
+  // contorno si proietta sull'asse, p a metà, x/y il baricentro dei vertici
+  const fld = fieldOf(axis);
+  const localAt = (t, tr, ex) => {
+    const Wc = tr.length >= 3 ? trimPoly(tr, { closed: true }) : null;
+    if (!Wc || Wc.segs.length < 3 || Math.abs(shoelace(Wc.pts)) < 1e-4) return { id: t.id, ok: false, ex, local: true };
+    let p0 = Infinity, p1 = -Infinity;
+    for (const g of Wc.segs) {
+      const m = Math.max(1, Math.ceil(g.L / 0.25));
+      for (let j = 0; j <= m; j++) { fld.at(g.ax + g.dx * g.L * j / m, g.ay + g.dy * g.L * j / m); p0 = Math.min(p0, fld.s); p1 = Math.max(p1, fld.s); }
+    }
+    if (!(p1 >= lo - 1e-6 && p0 <= hi + 1e-6)) return { id: t.id, ok: false, ex, local: true };
+    p0 = Math.max(lo, p0); p1 = Math.min(hi, p1);
+    const x = Wc.pts.reduce((a, q) => a + q[0], 0) / Wc.pts.length, y = Wc.pts.reduce((a, q) => a + q[1], 0) / Wc.pts.length;
+    return { id: t.id, ok: true, local: true, p: (p0 + p1) / 2, p0, p1, x, y, sin: 1, ex, poly: Wc };
+  };
   const at = trims.map((t) => {
     const tr = trimTrace(t), ex = t.ex || "auto";
     if (tr.length < 2) return { id: t.id, ok: false, ex };
-    if (tr.length > 2) return polyAt(t, tr, ex);
+    // «Solo dentro» scelto, o una polilinea che non incontra l'asse nemmeno coi prolungamenti (prima il taglio non valeva)
+    if (ex === "inside") return localAt(t, tr, ex);
+    if (tr.length > 2) { const r = polyAt(t, tr, ex); return r.ok || Number.isFinite(r.p) ? r : localAt(t, tr, ex); }
     const [a, b] = tr, ax = a[0], ay = a[1], L = Math.hypot(b[0] - ax, b[1] - ay);
     if (!(L > 1e-6)) return { id: t.id, ok: false, ex };
     const dx = (b[0] - ax) / L, dy = (b[1] - ay) / L, nx = -dy, ny = dx, mx = (ax + b[0]) / 2, my = (ay + b[1]) / 2;
@@ -4471,7 +4582,7 @@ export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.n
     // spezzata (0.24): la parete è la spezzata (sg = la parte della zona), x/y/nx/ny il piano del lato che incontra l'asse
     return t.poly ? { x: t.ax, y: t.ay, nx: sg * t.nx, ny: sg * t.ny, poly: t.poly, sg } : { x: t.ax, y: t.ay, nx: sg * t.nx, ny: sg * t.ny };
   };
-  const ok = at.filter((t) => t.ok).sort((a, b) => a.p - b.p), used = new Set(), zones = [];
+  const ok = at.filter((t) => t.ok && !t.local).sort((a, b) => a.p - b.p), used = new Set(), zones = [];
   ok.forEach((t, i) => {
     if (used.has(t.id)) return;
     used.add(t.id);
@@ -4489,6 +4600,8 @@ export function trimZones(axis, trims, { lo = 0, hi = axis.length, near = TRIM.n
     zones.push(before ? { p0: lo, p1: t.p, kind: "before", a: t.id, b: null, planes: [plane(t, -1)], sin: t.sin }
       : { p0: t.p, p1: hi, kind: "after", a: t.id, b: null, planes: [plane(t, 1)], sin: t.sin });
   });
+  // i tagli locali (0.27): una zona ciascuno, la parete è il poligono chiuso (sg = 1: dentro); niente capi, niente tratto escluso
+  for (const t of at) if (t.ok && t.local) zones.push({ p0: t.p0, p1: t.p1, kind: "local", a: t.id, b: null, planes: [{ x: t.x, y: t.y, nx: 0, ny: 0, poly: t.poly, sg: 1 }], sin: 1 });
   return { at, zones };
 }
 
@@ -4513,7 +4626,10 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
     const mg = W / Math.max(TRIM.minSin, z.sin) + TRIM.pad;
     // parete a spezzata (0.24): la finestra copre anche quanto la sua traccia si allunga sull'asse dentro la larghezza dell'opera
     const reach = (q, p) => (q && q.poly ? Math.max(mg, polyReach(q, fld, W, p) + TRIM.pad) : mg);
-    const w0 = z.kind === "before" ? -Infinity : z.p0 - reach(z.planes[0], z.p0), w1 = z.kind === "after" ? Infinity : z.p1 + reach(z.planes[z.kind === "between" ? 1 : 0], z.p1);
+    // locale (0.27): il poligono è chiuso, la finestra è solo il suo tratto d'asse col margine
+    const loc = z.kind === "local";
+    const w0 = loc ? z.p0 - TRIM.pad : z.kind === "before" ? -Infinity : z.p0 - reach(z.planes[0], z.p0);
+    const w1 = loc ? z.p1 + TRIM.pad : z.kind === "after" ? Infinity : z.p1 + reach(z.planes[z.kind === "between" ? 1 : 0], z.p1);
     z.w0 = w0; z.w1 = w1;                                     // la finestra serve anche alle linee in pianta (zoneSplit)
     const win = (x, y) => { fld.at(x, y); return Math.max(w0 - fld.s, fld.s - w1); };
     for (const t of parts) {
@@ -4534,7 +4650,7 @@ export function trimParts(parts, axis, zones, { O = { x: 0, y: 0 }, tri } = {}) 
       }
       // tutto dentro la zona: il tratto non c'è più (fuori da IFC, .3dm e computo; la pagina lo salta)
       if (!Object.entries(t.mesh).some(([k, m]) => k !== "surface" && m && m.index && m.index.length)) t.gone = true;
-      if (ov > 0) {
+      if (ov > 0 && !loc) {                                     // un taglio locale non accorcia l'opera
         t.trim = (t.trim || 0) + ov;
         if (isNum(t.length)) t.length = Math.max(0, t.length - ov);
         if (isNum(t.shore) && len0 > 0) t.shore *= Math.max(0, 1 - ov / len0);
@@ -4622,6 +4738,7 @@ export function wallRegion(q, { O = { x: 0, y: 0 }, reach = 200 } = {}) {
     const p = [x - O.x, y - O.y], l = P[P.length - 1];
     if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1e-9) P.push(p);
   }
+  if (q.poly.closed) return P.length >= 3 ? (shoelace(P) < 0 ? P.reverse() : P) : null;   // taglio locale (0.27): il poligono stesso
   if (P.length < 2) return null;
   const dir = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
   const a = P[0], b = P[P.length - 1], d0 = dir(a, P[1]), dn = dir(P[P.length - 2], b), s = q.sg > 0 ? 1 : -1;   // s > 0: la zona a sinistra
@@ -4652,6 +4769,7 @@ export function trimEnds(sweep, axis, lo, hi) {
   const out = [];
   const add = (p, dir, plane, z) => { const w = planAt(axis, p); out.push({ p, dir, plane, z, sin: Math.abs(w.tx * plane.nx + w.ty * plane.ny) }); };
   for (const z of (sweep.trims && sweep.trims.zones) || []) {
+    if (z.kind === "local") continue;                          // un taglio locale (0.27) non chiude l'opera
     if (z.kind !== "before" && z.p0 > lo + 1e-6 && z.p0 < hi - 1e-6) add(z.p0, 1, z.planes[0], z);
     if (z.kind !== "after" && z.p1 > lo + 1e-6 && z.p1 < hi - 1e-6) add(z.p1, -1, z.planes[z.kind === "between" ? 1 : 0], z);
   }
@@ -4672,7 +4790,7 @@ export function trimBand(e, args) {
 /** Gli intervalli di progressiva dove le sezioni non vanno (zone escluse allargate della banda dei loro tagli): [[a, b]…] aperti. */
 export function trimGaps(sweep, axis, lo, hi, args) {
   const ends = trimEnds(sweep, axis, lo, hi);
-  return ((sweep.trims && sweep.trims.zones) || []).map((z) => {
+  return ((sweep.trims && sweep.trims.zones) || []).filter((z) => z.kind !== "local").map((z) => {
     const e0 = ends.find((e) => e.z === z && e.dir > 0), e1 = ends.find((e) => e.z === z && e.dir < 0);
     return [z.kind === "before" ? -Infinity : z.p0 - (e0 ? trimBand(e0, args) : 0), z.kind === "after" ? Infinity : z.p1 + (e1 ? trimBand(e1, args) : 0)];
   });
@@ -4721,7 +4839,7 @@ export function clipCross(cs, axis, plane) {
       const det = g.dx * ry - g.dy * rx;
       if (Math.abs(det) < 1e-12) return;
       const ex = w.x - g.ax, ey = w.y - g.ay, t = (ex * ry - ey * rx) / det, u = (ex * g.dy - ey * g.dx) / det;
-      if ((i > 0 && t < -1e-9) || (i < n - 1 && t > g.L + 1e-9)) return;
+      if (((i > 0 || plane.poly.closed) && t < -1e-9) || ((i < n - 1 || plane.poly.closed) && t > g.L + 1e-9)) return;
       us.push(u);
     });
     const inZ = (u) => wallSide(plane, w.x + rx * u, w.y + ry * u) > 0;

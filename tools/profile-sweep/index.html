@@ -423,6 +423,7 @@ html[data-theme="light"] #dlg{background:rgba(220,226,212,.45)}
 .dtmiss .txt{font-family:var(--mono);font-size:11.5px}
 .brrow{margin:2px 0 10px;padding:8px 10px 2px;border-radius:10px;border:1px solid var(--line-2)}
 .brrow .file{margin-bottom:6px}
+.brrow .tgst{font:400 10.5px/1.4 var(--mono);color:var(--faint);margin:-4px 0 8px;overflow-wrap:anywhere}
 
 @media (max-width:1100px){:root{--pod-w-def:300px;--tree-w-def:244px}}
 @media (max-width:980px){ .appname,.stats{display:none} }
@@ -931,12 +932,14 @@ const I18N = {
     "tg.snV": "vertice del contesto", "tg.snE": "sul lato del contesto", "tg.snVw": "vertice dell'opera", "tg.snEw": "sul lato dell'opera", "tg.snA": "vertice di un asse", "tg.snD": "vertice del disegno della pianta",
     "tg.stop": "Esci", "tg.flat": "Faccia quasi orizzontale: scegline una verticale (parete, testata).", "tg.noFace": "Nessuna faccia del contesto sotto il cursore.",
     "tg.name": "Taglio {n}", "tg.bad": "La traccia non incontra l'asse dell'opera: il taglio non vale.", "tg.par": "quasi parallelo all'asse",
-    "tg.ex": "Escludi", "tg.exAuto": "Proposta", "tg.exBefore": "Prima", "tg.exAfter": "Dopo", "tg.exNext": "Fino al successivo",
-    "tg.zones": "Tratti esclusi", "tg.zStart": "Dall'inizio", "tg.zEnd": "Fino alla fine", "tg.zMid": "Fra due tagli", "tg.del": "Togli il taglio",
+    "tg.ex": "Escludi", "tg.exAuto": "Proposta", "tg.exBefore": "Prima", "tg.exAfter": "Dopo", "tg.exNext": "Fino al successivo", "tg.exIn": "Solo dentro",
+    "tg.exInT": "Toglie solo quello che sta dentro la polilinea chiusa fra l'ultimo punto e il primo (una parte di sponda, di fondo): l'opera resta intera prima e dopo",
+    "tg.local": "locale · {p0} – {p1}", "tg.zLocal": "Solo dentro la polilinea", "tg.madeL": "Taglio locale fra {p0} e {p1}",
+    "tg.zones": "Tratti esclusi e tagli locali", "tg.zStart": "Dall'inizio", "tg.zEnd": "Fino alla fine", "tg.zMid": "Fra due tagli", "tg.del": "Togli il taglio",
     "tg.Ei": "E {i}", "tg.Ni": "N {i}", "tg.made": "Taglio a {p}",
     "tg.open": "{n} tappi non si chiudono (mesh non a tenuta lì): volumi e solidi vicino al taglio indicativi.",
-    "tg.help": "Il taglio è sempre verticale, sulla traccia scritta qui: due punti E/N (un piano, anche obliquo all'asse) o una polilinea, prolungata ai capi (un piano per lato: per seguire il contorno di un manufatto). Due tagli entro 50 m escludono il tratto fra loro, uno solo il pezzo verso il capo più vicino; si cambia con «Escludi». Sul taglio si chiude tutto: opera, magrone, scavo, rinterri, riporto; il tracciato resta intero. Volumi, IFC, .3dm e tavole (sezione sul taglio, profilo interrotto, tabulato, pianta) ne tengono conto. Non entrano nell'annulla.",
-    "tg.kTrim": "sul taglio", "tg.kIn": "taglio obliquo: opera intera", "tg.kOut": "tratto escluso",
+    "tg.help": "Il taglio è sempre verticale, sulla traccia scritta qui: due punti E/N (un piano, anche obliquo all'asse) o una polilinea, prolungata ai capi (un piano per lato: per seguire il contorno di un manufatto). Due tagli entro 50 m escludono il tratto fra loro, uno solo il pezzo verso il capo più vicino; si cambia con «Escludi». Una polilinea che non incontra l'asse (o con «Solo dentro») è un taglio locale: chiusa fra l'ultimo punto e il primo, toglie solo quello che ci sta dentro (per aprire una parte di sponda o di fondo), l'opera resta intera prima e dopo, con la sua lunghezza. Sul taglio si chiude tutto: opera, magrone, scavo, rinterri, riporto; il tracciato resta intero. Volumi, IFC, .3dm, Revit e tavole (sezione sul taglio, profilo interrotto, tabulato, pianta) ne tengono conto; col taglio locale nelle tavole cambiano solo la pianta (fili dell'opera e barbette fermati sul poligono, ingombro intero) e le aree dalle mesh. Non entrano nell'annulla.",
+    "tg.kTrim": "sul taglio", "tg.kIn": "taglio obliquo: opera intera", "tg.kOut": "tratto escluso", "tg.kLocal": "taglio locale",
     "tg.alone": "Da solo, a più di 50 m dai capi, non esclude niente: aggiungi l'altro taglio (l'altra parete del manufatto) o scegli Prima / Dopo.",
     "tv.rPts": "Punti dettaglio Terreno", "tv.rZT": "Quote Terreno", "tv.rDp": "Distanze parziali Terreno", "tv.rDs": "Distanze progressive Terreno",
     "tv.rIp": "Distanze inclinate parziali Terreno", "tv.rIs": "Distanze inclinate progressive Terreno", "tv.rZS": "Quote Scorrimento",
@@ -1240,12 +1243,14 @@ const I18N = {
     "tg.snV": "context vertex", "tg.snE": "on a context edge", "tg.snVw": "work vertex", "tg.snEw": "on a work edge", "tg.snA": "axis vertex", "tg.snD": "plan drawing vertex",
     "tg.stop": "Leave", "tg.flat": "Almost horizontal face: pick a vertical one (wall, headwall).", "tg.noFace": "No context face under the cursor.",
     "tg.name": "Trim {n}", "tg.bad": "The trace does not meet the work's axis: the trim does not apply.", "tg.par": "almost parallel to the axis",
-    "tg.ex": "Exclude", "tg.exAuto": "Proposed", "tg.exBefore": "Before", "tg.exAfter": "After", "tg.exNext": "Up to the next",
-    "tg.zones": "Excluded stretches", "tg.zStart": "From the start", "tg.zEnd": "To the end", "tg.zMid": "Between two trims", "tg.del": "Remove the trim",
+    "tg.ex": "Exclude", "tg.exAuto": "Proposed", "tg.exBefore": "Before", "tg.exAfter": "After", "tg.exNext": "Up to the next", "tg.exIn": "Inside only",
+    "tg.exInT": "Removes only what lies inside the polyline, closed from its last point back to the first (part of a bank, of the bottom): the work stays whole before and after",
+    "tg.local": "local · {p0} – {p1}", "tg.zLocal": "Inside the polyline only", "tg.madeL": "Local trim between {p0} and {p1}",
+    "tg.zones": "Excluded stretches and local trims", "tg.zStart": "From the start", "tg.zEnd": "To the end", "tg.zMid": "Between two trims", "tg.del": "Remove the trim",
     "tg.Ei": "E {i}", "tg.Ni": "N {i}", "tg.made": "Trim at {p}",
     "tg.open": "{n} caps do not close (mesh not watertight there): volumes and solids near the trim are approximate.",
-    "tg.help": "The trim is always vertical, on the trace written here: two E/N points (a plane, also oblique to the axis) or a polyline, extended at its ends (one plane per side: to follow the outline of a structure). Two trims within 50 m exclude the stretch between them, a single one the piece towards the nearer end; change it with «Exclude». Everything closes on the trim: work, blinding, excavation, backfill, fill; the alignment stays whole. Volumes, IFC, .3dm and drawings (section on the trim, interrupted profile, earthworks table, plan) take it into account. Not part of undo.",
-    "tg.kTrim": "on the trim", "tg.kIn": "oblique trim: whole work", "tg.kOut": "excluded stretch",
+    "tg.help": "The trim is always vertical, on the trace written here: two E/N points (a plane, also oblique to the axis) or a polyline, extended at its ends (one plane per side: to follow the outline of a structure). Two trims within 50 m exclude the stretch between them, a single one the piece towards the nearer end; change it with «Exclude». A polyline that does not meet the axis (or with «Inside only») is a local trim: closed from its last point back to the first, it removes only what lies inside (to open part of a bank or of the bottom); the work stays whole before and after, with its length. Everything closes on the trim: work, blinding, excavation, backfill, fill; the alignment stays whole. Volumes, IFC, .3dm, Revit and drawings (section on the trim, interrupted profile, earthworks table, plan) take it into account; with a local trim the drawings change only in plan (work edges and slope ticks stop on the polygon, footprint whole) and in the areas from the meshes. Not part of undo.",
+    "tg.kTrim": "on the trim", "tg.kIn": "oblique trim: whole work", "tg.kOut": "excluded stretch", "tg.kLocal": "local trim",
     "tg.alone": "On its own, more than 50 m from the ends, it excludes nothing: add the other trim (the structure's other wall) or choose Before / After.",
     "tv.rPts": "Ground detail points", "tv.rZT": "Ground levels", "tv.rDp": "Partial distances, ground", "tv.rDs": "Chainages, ground",
     "tv.rIp": "Partial slope distances, ground", "tv.rIs": "Cumulative slope distances, ground", "tv.rZS": "Invert levels",
@@ -1282,12 +1287,12 @@ const I18N = {
    ========================================================================= */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import * as C from "./profile-core.js?v=0.26.0";
-import * as IO from "./profile-io.js?v=0.26.0";
+import * as C from "./profile-core.js?v=0.27.0";
+import * as IO from "./profile-io.js?v=0.27.0";
 import * as PSET from "../common/pset-core.js?v=1.1.0";
 import * as RB from "../common/revit-bridge.js?v=1.6.0";
 
-const TOOL_VERSION = "0.26.0";
+const TOOL_VERSION = "0.27.0";
 /* il triangolatore dei tappi dei tagli (0.18): earcut di three.js, passato al motore (che resta senza import) */
 const TRI = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(([x, y]) => new THREE.Vector2(x, y)), h.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y))));
 const $ = (id) => document.getElementById(id);
@@ -2397,7 +2402,9 @@ function buildScene() {
       const a = ((d.trims && d.trims.at) || []).find((x) => x.id === t.id), ok = !!(a && a.ok);
       const z = ok ? C.zAt(d.prof, d.map.toQ(a.p), 1) : NaN, zc = Number.isFinite(z) ? Zs(z) : zBase, hh = Math.max(2, 2.5 * S.view.ex);
       // la traccia: un rettangolo per lato (la polilinea della 0.24 fa una parete piegata), il contorno e le verticali sugli spigoli
-      const tp = C.trimTrace(t).map(([x, y]) => [x - G.O.x, y - G.O.y]), z0 = zc - hh, z1 = zc + hh, fp = [], ol = [];
+      // taglio locale (0.27): la traccia si chiude fra l'ultimo punto e il primo, con le verticali su tutti i vertici
+      const loc = ok && a.local, tp = C.trimTrace(t).map(([x, y]) => [x - G.O.x, y - G.O.y]), z0 = zc - hh, z1 = zc + hh, fp = [], ol = [];
+      if (loc && tp.length > 2) tp.push(tp[0]);
       for (let i = 1; i < tp.length; i++) { const [ax, ay] = tp[i - 1], [bx, by] = tp[i]; fp.push(ax, ay, z0, bx, by, z0, bx, by, z1, ax, ay, z0, bx, by, z1, ax, ay, z1); }
       if (!fp.length) continue;
       const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(fp, 3));
@@ -2407,7 +2414,7 @@ function buildScene() {
       for (const [x, y] of tp.slice().reverse()) ol.push(x, y, z1);
       ol.push(tp[0][0], tp[0][1], z0);
       tag(line(ol, ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
-      for (const [x, y] of tp.slice(1, -1)) tag(line([x, y, z0, x, y, z1], ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
+      for (const [x, y] of loc ? tp.slice(0, -1) : tp.slice(1, -1)) tag(line([x, y, z0, x, y, z1], ok ? mats.trimLine : mats.trimBad), K + ":axis").userData.noFrame = true;
     }
     // terreno del profilo, riportato sulla pianta
     if (d.ground && shown(K + ":prof")) {
@@ -4998,7 +5005,7 @@ function renderBridge() {
    annulla; Alt: punto libero) con l'aggancio ai vertici e ai lati vivi delle mesh accese del contesto e delle opere, agli assi e
    al disegno della pianta. Il taglio segue la spezzata (un piano verticale per lato, prolungata ai capi). */
 const TRM = { mode: null, pts: [], cur: null, snap: null, press: null, back: false, ev: null, raf: 0 };   // presa in corso: "face" | "line"
-const TRIM_EX = { auto: () => tr("tg.exAuto"), before: () => tr("tg.exBefore"), after: () => tr("tg.exAfter"), next: () => tr("tg.exNext") };
+const TRIM_EX = { auto: () => tr("tg.exAuto"), before: () => tr("tg.exBefore"), after: () => tr("tg.exAfter"), next: () => tr("tg.exNext"), inside: () => tr("tg.exIn") };
 /* i tagli validi di un'opera (incontrano l'asse, non quasi paralleli) */
 function trimsOk(w, d) {
   return (w.trims || []).filter((t) => { const a = ((d.trims && d.trims.at) || []).find((x) => x.id === t.id); return a && a.ok; });
@@ -5029,7 +5036,7 @@ function trimAdd(pts) {
   W.trims = [...(W.trims || []), t];
   trimStop();
   sectionLaterFn()(false);
-  setTimeout(() => { const t = D.trims.at.find((x) => x.id === id); toast(t && t.ok ? tr("tg.made", { p: prog(t.p, 2) }) : tr("tg.bad"), !(t && t.ok)); }, 60);
+  setTimeout(() => { const t = D.trims.at.find((x) => x.id === id); toast(t && t.ok ? (t.local ? tr("tg.madeL", { p0: prog(t.p0, 2), p1: prog(t.p1, 2) }) : tr("tg.made", { p: prog(t.p, 2) })) : tr("tg.bad"), !(t && t.ok)); }, 60);
 }
 function trimFinish() {
   const pts = TRM.pts.map((q) => [q.x, q.y]);
@@ -5219,20 +5226,24 @@ function renderTrim() {
   const zs = D.trims.zones || [];
   if (zs.length) {
     h += `<div class="sub">${esc(tr("tg.zones"))}</div>`;
-    for (const z of zs) h += kv(z.kind === "before" ? tr("tg.zStart") : z.kind === "after" ? tr("tg.zEnd") : tr("tg.zMid"), `${prog(z.p0, 2)} – ${prog(z.p1, 2)} (${nf(z.p1 - z.p0, 2)} m)`);
+    for (const z of zs) h += kv(z.kind === "before" ? tr("tg.zStart") : z.kind === "after" ? tr("tg.zEnd") : z.kind === "local" ? tr("tg.zLocal") : tr("tg.zMid"), `${prog(z.p0, 2)} – ${prog(z.p1, 2)} (${nf(z.p1 - z.p0, 2)} m)`);
   }
   sorted.forEach((t, i) => {
     const a = at(t.id), id = t.id;
     const pts = C.trimTrace(t), poly = pts.length > 2;
-    const state = (!a ? "" : !a.ok ? (Number.isFinite(a.p) ? tr("tg.par") : tr("tg.bad")) : `${prog(a.p, 2)} · ${nf(Math.asin(Math.min(1, a.sin)) * 180 / Math.PI, 1)}°`)
+    const state = (!a ? "" : !a.ok ? (Number.isFinite(a.p) ? tr("tg.par") : tr("tg.bad")) : a.local ? tr("tg.local", { p0: prog(a.p0, 2), p1: prog(a.p1, 2) }) : `${prog(a.p, 2)} · ${nf(Math.asin(Math.min(1, a.sin)) * 180 / Math.PI, 1)}°`)
       + (poly ? " · " + tr("tg.verts", { n: pts.length }) : "");
     const alone = (a && a.ok && a.alone ? `<p class="note">${esc(tr("tg.alone"))}</p>` : "") + (a && a.ok && a.rayPar ? `<p class="note">${esc(tr("tg.rayPar"))}</p>` : "");
-    h += `<div class="brrow" data-tg="${id}"><div class="file"><span class="fn">${esc(tr("tg.name", { n: i + 1 }))}</span><span class="fm">${esc(state)}</span>`
-      + `<button class="btn-sm" data-tgshow="${id}"${a && a.ok ? "" : " disabled"}>${esc(tr("br.show"))}</button><button class="btn-sm" data-tgdel="${id}" title="${esc(tr("tg.del"))}">×</button></div>`;
+    // lo stato su una riga sua, sotto il nome (0.27: quello del taglio locale è lungo, sulla riga dei pulsanti li spingeva fuori)
+    h += `<div class="brrow" data-tg="${id}"><div class="file"><span class="fn">${esc(tr("tg.name", { n: i + 1 }))}</span>`
+      + `<button class="btn-sm" data-tgshow="${id}"${a && a.ok ? "" : " disabled"}>${esc(tr("br.show"))}</button><button class="btn-sm" data-tgdel="${id}" title="${esc(tr("tg.del"))}">×</button></div>`
+      + (state ? `<div class="tgst">${esc(state)}</div>` : "");
     // i vertici della traccia a numeri (due per la riga, tutti per la polilinea, 0.24)
     h += `<div class="pgrid">${(poly ? t.pts : [t.a, t.b]).map((q, j) => num(`tg_${j}_0_${id}`, tr("tg.Ei", { i: j + 1 }), q[0]) + num(`tg_${j}_1_${id}`, tr("tg.Ni", { i: j + 1 }), q[1])).join("")}</div>`;
     h += alone;
-    h += `<div class="row"><span class="lbl">${esc(tr("tg.ex"))}</span><div class="chips">${Object.entries(TRIM_EX).map(([x, f]) => `<button class="chip${(t.ex || "auto") === x ? " on" : ""}" data-tgex="${id}:${x}">${esc(f())}</button>`).join("")}</div></div>`;
+    // «Solo dentro» (0.27) per le polilinee; un taglio locale da solo (non incontra l'asse) ha le altre scelte spente
+    const exs = Object.entries(TRIM_EX).filter(([x]) => x !== "inside" || poly), autoL = a && a.ok && a.local && t.ex !== "inside";
+    h += `<div class="row"><span class="lbl">${esc(tr("tg.ex"))}</span><div class="chips">${exs.map(([x, f]) => `<button class="chip${(autoL ? x === "inside" : (t.ex || "auto") === x) ? " on" : ""}" data-tgex="${id}:${x}"${x === "inside" ? ` title="${esc(tr("tg.exInT"))}"` : ""}${autoL && x !== "inside" ? " disabled" : ""}>${esc(f())}</button>`).join("")}</div></div>`;
     h += `</div>`;
   });
   if (D.trims.open > 0) h += `<p class="note">${esc(tr("tg.open", { n: ni(D.trims.open) }))}</p>`;
@@ -6043,7 +6054,7 @@ const SC_AREA = { cut: () => tr("cm.cut"), fill: () => tr("cm.fill"), backfill: 
   pipe: () => tr("cm.pipe"), bed: () => tr("cm.bed"), surround: () => tr("cm.surround"), cover: () => tr("cm.cover"), restore: () => tr("cm.restore"), emb: () => tr("cm.emb") };
 /* le righe del tabulato senza disegno (0.17): capi dei ponti, cambi di sezione netti, zone dei salti (C.earthSheet) */
 const TB_KIND = { brStart: () => tr("tb.kBrS"), brEnd: () => tr("tb.kBrE"), join: () => tr("tb.kJoin"), zWedge: () => tr("tb.kWedge"), zFace: () => tr("tb.kFace"), zDrop: () => tr("tb.kDrop"),
-  trimIn: () => tr("tg.kIn"), trimOut: () => tr("tg.kOut") };
+  trimIn: () => tr("tg.kIn"), trimOut: () => tr("tg.kOut"), trimL: () => tr("tg.kLocal") };
 function exportSheets() {
   const T = S.tav, rows = TV_ROWS.map((r) => r.k).filter((k) => T.rows.includes(k));
   if (!rows.length) { toast(tr("tv.noRows"), true); return; }
@@ -6060,7 +6071,7 @@ function exportSheets() {
       if (!T.env) delete ps.envelope;
       return { name: w.name, ...ps, sections, earth,
         plan: T.plan ? { verts: C.axisVertices(d.axis), at: (p) => C.planAt(d.axis, p), foot: d.specAt ? C.planFootprint(args) : [],
-          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b, pts: C.trimTrace(t) })),
+          work: d.specAt ? C.planWork(args) : null, trims: trimsOk(w, d).map((t) => ({ a: t.a, b: t.b, pts: C.trimTrace(t), closed: !!(d.trims.at.find((x) => x.id === t.id) || {}).local })),
           // le barbette delle scarpate (0.26): ogni 2 mm di carta lungo il ciglio, alternate lunghe e corte (metà), via sotto 0,3 mm
           slopes: d.specAt ? C.planSlopes({ ...args, gap: 2 * T.pScale / 1000, short: 0.5, min: 0.3 * T.pScale / 1000 }) : null } : null };
     });

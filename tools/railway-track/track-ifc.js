@@ -74,7 +74,7 @@ import * as C from "../railway-ocs/ocs-core.js?v=0.24.0";
 import * as K from "./track-catalog.js?v=0.6.8";
 import * as TC from "./track-core.js?v=0.6.8";
 import { stepValue } from "../common/pset-core.js?v=1.1.0";
-import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.26.0";
+import { ifcGuid, stepStr, stepReal, chainage } from "../profile-sweep/profile-io.js?v=0.27.0";
 
 /* nomi di partenza (la pagina li passa nella sua lingua) */
 export const IFC_LABELS = {

@@ -1785,7 +1785,7 @@ export const chainage = (p) => { const r = Math.round(p * 100) / 100, k = Math.f
  * diff, summary, work, unitV, unitS }.
  * I tagli (0.18, layer TRIM_LAYERS solo se ce ne sono): sh.trims (C.profileSheet) = una linea verticale nel profilo dal fondo scavo
  * al terreno o alla linea di progetto; cs.trims (C.clipCross; prima cs.trim) = le tracce del taglio nella sezione sul taglio (due se
- * una spezzata la prende dai due lati); sh.plan.trims = [{ a, b, pts? }] le tracce in pianta (pts = la spezzata, 0.24).
+ * una spezzata la prende dai due lati); sh.plan.trims = [{ a, b, pts?, closed? }] le tracce in pianta (pts = la spezzata, 0.24; closed = il poligono di un taglio locale, 0.27).
  * Ritorna il testo del DXF.
  */
 export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), labels, scale = { h: 1000, v: 100 }, text = { val: 2, head: 2.5, title: 4 }, gap = 40,
@@ -2036,7 +2036,7 @@ export function profileSheetsDXF({ sheets, rows = GUITAR_ROWS.map((r) => r.k), l
       const pos = (p, off) => { const w = at(p); return [w.x - w.ty * off, w.y + w.tx * off]; };        // off > 0 a sinistra guardando avanti
       PM.push({ t: "poly", layer: PL.axis, pts: verts.map((v) => [v.x, v.y, v.b || 0]) });
       for (const t of sh.plan.trims || []) {                                                              // le tracce dei tagli (0.18; spezzate dalla 0.24)
-        if (t.pts && t.pts.length > 2) PM.push({ t: "poly", layer: trimLayer("pln"), pts: t.pts.map((q) => [q[0], q[1]]) });
+        if (t.pts && t.pts.length > 2) PM.push({ t: "poly", layer: trimLayer("pln"), closed: !!t.closed, pts: t.pts.map((q) => [q[0], q[1]]) });   // chiusa: taglio locale (0.27)
         else PM.push({ t: "line", layer: trimLayer("pln"), a: [t.a[0], t.a[1]], b: [t.b[0], t.b[1]] });
       }
       for (const ring of sh.plan.foot || []) PM.push({ t: "poly", layer: PL.foot, closed: true, pts: ring.map((q) => [q[0], q[1]]) });   // ingombro (C.planFootprint)
